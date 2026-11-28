@@ -1,0 +1,25 @@
+AID201A is a course.
+CS102 is a course.
+Python Lab is a course.
+A course is a subject.
+A course has a syllabus.
+Dr Padma is a professor.
+Dr Anand is a professor.
+A professor is a faculty member.
+A faculty member has an office.
+Dr Padma teaches AID201A.
+Dr Anand teaches CS102.
+Dr Anand teaches Python Lab.
+AID201A requires CS102.
+CS102 requires Python Lab.
+AID201A is offered in semester 3.
+CS102 is offered in semester 2.
+Computer Science is a department.
+AID201A is part of Computer Science.
+Computer Science is located in Block B.
+Remember to verify lab schedules before Friday.
+Students really enjoy hands-on AI projects during lab hours.
+Check with the department office about parking passes.
+Note that mid-term exams usually happen in October.
+Please bring your laptop to Block B.
+Grading depends on assignments and attendance.

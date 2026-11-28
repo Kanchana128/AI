@@ -1,0 +1,42 @@
+[
+  {"id": 1, "question": "What is AID201A?", "expected_type": "Direct", "expected_answer": "AID201A is a course.", "expected_terms": ["aid201a", "course"]},
+  {"id": 2, "question": "Who teaches AID201A?", "expected_type": "Direct", "expected_answer": "Dr Padma teaches AID201A.", "expected_terms": ["dr padma", "aid201a"]},
+  {"id": 3, "question": "What does AID201A require?", "expected_type": "Direct", "expected_answer": "AID201A requires Programming.", "expected_terms": ["aid201a", "programming"]},
+  {"id": 4, "question": "In which semester is AID201A offered?", "expected_type": "Direct", "expected_answer": "AID201A is offered in semester 3.", "expected_terms": ["aid201a", "semester 3"]},
+  {"id": 5, "question": "Which courses does Dr Padma teach?", "expected_type": "Direct", "expected_answer": "Dr Padma teaches AID201A and Machine Learning.", "expected_terms": ["aid201a", "machine learning"]},
+  {"id": 6, "question": "Is AID201A a course?", "expected_type": "Direct", "expected_answer": "Yes, AID201A is a course.", "expected_terms": ["yes", "aid201a", "course"]},
+  {"id": 7, "question": "Who teaches Algorithms?", "expected_type": "Direct", "expected_answer": "Prof Nair teaches Algorithms.", "expected_terms": ["prof nair", "algorithms"]},
+  {"id": 8, "question": "In which semester is Deep Learning offered?", "expected_type": "Direct", "expected_answer": "Deep Learning is offered in semester 6.", "expected_terms": ["deep learning", "semester 6"]},
+  {"id": 9, "question": "Which courses does Dr Rao teach?", "expected_type": "Direct", "expected_answer": "Dr Rao teaches Programming and Data Structures.", "expected_terms": ["programming", "data structures"]},
+  {"id": 10, "question": "Where is Computer Science located?", "expected_type": "Direct", "expected_answer": "Computer Science is located in Block B.", "expected_terms": ["computer science", "block b"]},
+
+  {"id": 11, "question": "Is AID201A a subject?", "expected_type": "Inferred", "expected_answer": "Yes, AID201A is a subject.", "expected_terms": ["yes", "aid201a", "subject"]},
+  {"id": 12, "question": "Is AID201A an academic unit?", "expected_type": "Inferred", "expected_answer": "Yes, AID201A is an academic unit.", "expected_terms": ["yes", "aid201a", "academic unit"]},
+  {"id": 13, "question": "Is Dr Padma a faculty member?", "expected_type": "Inferred", "expected_answer": "Yes, Dr Padma is a faculty member.", "expected_terms": ["yes", "dr padma", "faculty member"]},
+  {"id": 14, "question": "Does AID201A have a syllabus?", "expected_type": "Inferred", "expected_answer": "Yes, AID201A has syllabus.", "expected_terms": ["yes", "aid201a", "syllabus"]},
+  {"id": 15, "question": "Does AID201A have an exam?", "expected_type": "Inferred", "expected_answer": "Yes, AID201A has exam.", "expected_terms": ["yes", "aid201a", "exam"]},
+  {"id": 16, "question": "What does AID201A have?", "expected_type": "Inferred", "expected_answer": "AID201A has syllabus, credits, and exam.", "expected_terms": ["syllabus", "credits", "exam"]},
+  {"id": 17, "question": "Does Dr Padma have an office?", "expected_type": "Inferred", "expected_answer": "Yes, Dr Padma has office.", "expected_terms": ["yes", "dr padma", "office"]},
+  {"id": 18, "question": "Does Deep Learning require Mathematics?", "expected_type": "Inferred", "expected_answer": "Yes, Deep Learning requires Mathematics.", "expected_terms": ["yes", "deep learning", "mathematics"]},
+
+  {"id": 19, "question": "What are all prerequisites of AID201A?", "expected_type": "Multi-hop", "expected_answer": "All prerequisites of AID201A are Programming, Mathematics, Logic.", "expected_terms": ["programming", "mathematics", "logic"]},
+  {"id": 20, "question": "What are all prerequisites of Algorithms?", "expected_type": "Multi-hop", "expected_answer": "All prerequisites of Algorithms are Data Structures, Programming, Mathematics, Logic.", "expected_terms": ["data structures", "programming", "mathematics", "logic"]},
+  {"id": 21, "question": "What are all prerequisites of Machine Learning?", "expected_type": "Multi-hop", "expected_answer": "All prerequisites of Machine Learning are AID201A, Linear Algebra, Programming, Mathematics, Logic.", "expected_terms": ["aid201a", "linear algebra", "programming", "mathematics", "logic"]},
+  {"id": 22, "question": "What are all prerequisites of Deep Learning?", "expected_type": "Multi-hop", "expected_answer": "All prerequisites of Deep Learning are Machine Learning, AID201A, Linear Algebra, Programming, Mathematics, Logic.", "expected_terms": ["machine learning", "aid201a", "linear algebra", "programming", "mathematics", "logic"]},
+  {"id": 23, "question": "Where is AID201A located?", "expected_type": "Multi-hop", "expected_answer": "AID201A is located in Block B.", "expected_terms": ["aid201a", "block b"]},
+  {"id": 24, "question": "How is AID201A connected to Ramaiah University?", "expected_type": "Multi-hop", "expected_answer": "AID201A connects to Ramaiah University via Computer Science.", "expected_terms": ["aid201a", "computer science", "ramaiah university"]},
+
+  {"id": 25, "question": "Who teaches Quantum Computing?", "expected_type": "Not found", "expected_answer": "The document does not contain this information.", "expected_terms": ["the document does not contain this information."]},
+  {"id": 26, "question": "In which semester is Robotics offered?", "expected_type": "Not found", "expected_answer": "The document does not contain this information.", "expected_terms": ["the document does not contain this information."]},
+  {"id": 27, "question": "Is Mathematics a professor?", "expected_type": "Not found", "expected_answer": "The document does not contain this information.", "expected_terms": ["the document does not contain this information."]},
+  {"id": 28, "question": "What is the phone number of Dr Padma?", "expected_type": "Not found", "expected_answer": "The document does not contain this information.", "expected_terms": ["the document does not contain this information."]},
+  {"id": 29, "question": "Does Logic require Programming?", "expected_type": "Not found", "expected_answer": "The document does not contain this information.", "expected_terms": ["the document does not contain this information."]},
+  {"id": 30, "question": "List all hostel?", "expected_type": "Not found", "expected_answer": "The document does not contain this information.", "expected_terms": ["the document does not contain this information."]},
+
+  {"id": 31, "question": "Who instructs AID201A?", "expected_type": "Direct", "expected_answer": "Dr Padma teaches AID201A.", "expected_terms": ["dr padma", "aid201a"], "known_limitation": true, "limitation_reason": "Synonym 'instructs' instead of 'teaches'"},
+  {"id": 32, "question": "Which classes are taught by Dr Padma?", "expected_type": "Direct", "expected_answer": "Dr Padma teaches AID201A and Machine Learning.", "expected_terms": ["aid201a", "machine learning"], "known_limitation": true, "limitation_reason": "Passive voice and synonym 'classes'"},
+  {"id": 33, "question": "What prerequisites are needed for AID201A?", "expected_type": "Multi-hop", "expected_answer": "All prerequisites of AID201A are Programming, Mathematics, Logic.", "expected_terms": ["programming", "mathematics", "logic"], "known_limitation": true, "limitation_reason": "Paraphrased prerequisite template"},
+  {"id": 34, "question": "Tell me the semester for AID201A.", "expected_type": "Direct", "expected_answer": "AID201A is offered in semester 3.", "expected_terms": ["semester 3"], "known_limitation": true, "limitation_reason": "Imperative paraphrase outside fixed regex templates"},
+  {"id": 35, "question": "Can you list every subject?", "expected_type": "Inferred", "expected_answer": "All subject: Mathematics, Linear Algebra, Logic, AID201A, Programming, Data Structures, Algorithms, Machine Learning, Deep Learning, Database Systems.", "expected_terms": ["mathematics", "aid201a"], "known_limitation": true, "limitation_reason": "Conversational wrapper and synonym 'every'"},
+  {"id": 36, "question": "What is needed before taking Deep Learning?", "expected_type": "Multi-hop", "expected_answer": "All prerequisites of Deep Learning are Machine Learning, AID201A, Linear Algebra, Programming, Mathematics, Logic.", "expected_terms": ["machine learning", "mathematics", "logic"], "known_limitation": true, "limitation_reason": "Paraphrased multi-hop prerequisite phrasing"}
+]

@@ -1,0 +1,51 @@
+AID201A is a course.
+Programming is a course.
+Data Structures is a course.
+Algorithms is a course.
+Machine Learning is a course.
+Deep Learning is a course.
+Database Systems is a course.
+Mathematics is a subject.
+Linear Algebra is a subject.
+Logic is a subject.
+A course is a subject.
+A subject is an academic unit.
+A course has a syllabus.
+A course has credits.
+A subject has an exam.
+Dr Padma is a professor.
+Dr Rao is a professor.
+Prof Nair is a professor.
+Dr Meera is a professor.
+A professor is a faculty member.
+A faculty member has an office.
+Dr Padma teaches AID201A.
+Dr Padma teaches Machine Learning.
+Dr Rao teaches Programming.
+Dr Rao teaches Data Structures.
+Prof Nair teaches Algorithms.
+Prof Nair teaches Database Systems.
+Dr Meera teaches Deep Learning.
+AID201A requires Programming.
+Programming requires Mathematics.
+Mathematics requires Logic.
+Data Structures requires Programming.
+Algorithms requires Data Structures.
+Machine Learning requires AID201A.
+Machine Learning requires Linear Algebra.
+Linear Algebra requires Mathematics.
+Deep Learning requires Machine Learning.
+AID201A is offered in semester 3.
+Programming is offered in semester 1.
+Data Structures is offered in semester 2.
+Algorithms is offered in semester 3.
+Machine Learning is offered in semester 5.
+Deep Learning is offered in semester 6.
+Database Systems is offered in semester 4.
+Computer Science is a department.
+AID201A is part of Computer Science.
+Machine Learning is part of Computer Science.
+Dr Padma is part of Computer Science.
+Computer Science is located in Block B.
+Ramaiah University is located in Bengaluru.
+Computer Science is part of Ramaiah University.

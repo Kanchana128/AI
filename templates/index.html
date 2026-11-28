@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-animations="on">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KnowQ – Rule-Based Document Question Answering System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}?v=4" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=4" />
+</head>
+<body>
+  {% set current_view = 'home' if (active_page == 'upload' and request.path == '/') else active_page %}
+  <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- ==================== FIXED LEFT SIDEBAR ==================== -->
+    <aside id="sidebar" class="sidebar" aria-label="Main Sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-badge" aria-hidden="true">KQ</div>
+        <div class="brand-text-wrap">
+          <div class="brand-name">KnowQ</div>
+          <div class="brand-course">AID201A &middot; Rule-Based QA</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Primary Navigation">
+        <a href="/" data-page="home" class="nav-link {% if current_view == 'home' %}active{% endif %}" title="Home">
+          <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg>
+          <span class="nav-label">Home</span>
+        </a>
+        <a href="/upload" data-page="upload" class="nav-link {% if current_view == 'upload' %}active{% endif %}" title="Upload">
+          <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span class="nav-label">Upload</span>
+        </a>
+        <a href="/kb" data-page="kb" class="nav-link {% if current_view == 'kb' %}active{% endif %}" title="Knowledge Base">
+          <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><line x1="8.6" y1="7.5" x2="15.4" y2="6.5"/><line x1="7.5" y1="8.6" x2="10.8" y2="15.4"/><line x1="16.5" y1="8.6" x2="13.2" y2="15.4"/></svg>
+          <span class="nav-label">Knowledge Base</span>
+        </a>
+        <a href="/ask" data-page="ask" class="nav-link {% if current_view == 'ask' %}active{% endif %}" title="Ask Questions">
+          <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span class="nav-label">Ask Questions</span>
+        </a>
+        <a href="/evaluate" data-page="evaluate" class="nav-link {% if current_view == 'evaluate' %}active{% endif %}" title="Evaluation">
+          <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span class="nav-label">Evaluation</span>
+        </a>
+        <a href="/justification" data-page="justification" class="nav-link {% if current_view == 'justification' %}active{% endif %}" title="Justification">
+          <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span class="nav-label">Justification</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer-note">
+        <strong>Offline &middot; Zero NLP/RAG</strong>
+        <span>Shortcuts: <code>/</code> search, <code>g</code> then <code>k</code> graph</span>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN SHELL ==================== -->
+    <div class="main-shell">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="hamburger-btn" class="hamburger-btn" type="button" aria-label="Open navigation menu">
+            <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <span id="topbar-page-title" class="topbar-title">Home Dashboard</span>
+        </div>
+
+        <div class="topbar-actions">
+          <span id="active-doc-pill" class="doc-pill" title="Active Knowledge Base Document">
+            <svg class="svg-icon" style="width:14px;height:14px;" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span id="active-doc-label">{{ initial_kb.stats.source_name }} ({{ initial_kb.stats.triples }})</span>
+          </span>
+          <button id="anim-toggle" class="pill-btn" type="button" aria-label="Toggle Animations">
+            <svg class="svg-icon" style="width:14px;height:14px;" viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span id="anim-icon">Animations: On</span>
+          </button>
+          <button id="theme-toggle" class="pill-btn" type="button" aria-label="Toggle Light or Dark Theme">
+            <svg class="svg-icon" style="width:14px;height:14px;" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <span id="theme-icon">Dark Mode</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="container">
+        <!-- ==================== PAGE 0: HOME DASHBOARD ==================== -->
+        <section id="page-home" class="page-section {% if current_view == 'home' %}active{% endif %}">
+          <div class="grid-12">
+            <div class="col-12 hero-banner">
+              <div>
+                <h1>KnowQ &ndash; Rule-Based Document Question Answering</h1>
+                <p class="hero-sub">Deterministic, explainable document reasoning using formal Knowledge Graphs, Forward-Chaining IF-THEN rules, and BFS/DFS graph search &mdash; with zero NLP or RAG.</p>
+                <div class="hero-actions">
+                  <button type="button" id="home-load-sample" class="btn btn-hero-light">
+                    <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    Load sample and start
+                  </button>
+                  <a href="/ask" data-page="ask" class="btn btn-hero-outline nav-jump">
+                    <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    Ask a question
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12 compliance-strip" aria-label="No NLP No RAG Compliance">
+              <span class="compliance-chip"><svg class="svg-icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Rule-based</span>
+              <span class="compliance-chip"><svg class="svg-icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Deterministic</span>
+              <span class="compliance-chip"><svg class="svg-icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Explainable</span>
+              <span class="compliance-chip"><svg class="svg-icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Offline</span>
+              <span class="compliance-chip"><svg class="svg-icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>No training data</span>
+              <span class="compliance-chip"><svg class="svg-icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>No LLM</span>
+            </div>
+
+            <div class="col-12 card">
+              <div class="card-toolbar">
+                <h2>How It Works</h2>
+                <button type="button" id="btn-replay-how" class="btn btn-secondary btn-sm">Animate Pipeline</button>
+              </div>
+              <div class="how-grid" id="home-how-grid">
+                <div class="how-card" data-how="0">
+                  <div class="how-icon"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
+                  <h3>1. Document</h3>
+                  <p class="muted small-note">Split controlled declarative text into numbered fact statements via regex.</p>
+                </div>
+                <div class="how-card" data-how="1">
+                  <div class="how-icon"><svg class="svg-icon" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
+                  <h3>2. Fact extraction rules</h3>
+                  <p class="muted small-note">Match pattern-to-triple grammar rules and flag unmatched lines transparently.</p>
+                </div>
+                <div class="how-card" data-how="2">
+                  <div class="how-icon"><svg class="svg-icon" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><line x1="8.6" y1="7.5" x2="15.4" y2="6.5"/><line x1="7.5" y1="8.6" x2="10.8" y2="15.4"/></svg></div>
+                  <h3>3. Knowledge graph</h3>
+                  <p class="muted small-note">Store triples in directed labelled adjacency dictionaries with source provenance.</p>
+                </div>
+                <div class="how-card" data-how="3">
+                  <div class="how-icon"><svg class="svg-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+                  <h3>4. Reasoning and answer</h3>
+                  <p class="muted small-note">Combine Direct lookup, IF-THEN forward chaining, and BFS/DFS path search.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12">
+              <h2>Live System Status</h2>
+              <div class="stats-grid-7" id="home-live-stats">
+                <div class="stat-box"><span class="stat-val stat-indigo" id="home-stat-doc" style="font-size:16px;">{{ initial_kb.stats.source_name }}</span><span class="stat-lbl">Active Document</span></div>
+                <div class="stat-box"><span class="stat-val stat-indigo" id="home-stat-stmts">{{ initial_kb.stats.statements }}</span><span class="stat-lbl">Statements</span></div>
+                <div class="stat-box"><span class="stat-val stat-cyan" id="home-stat-triples">{{ initial_kb.stats.triples }}</span><span class="stat-lbl">Triples</span></div>
+                <div class="stat-box"><span class="stat-val stat-teal" id="home-stat-entities">{{ initial_kb.stats.entities }}</span><span class="stat-lbl">Entities</span></div>
+                <div class="stat-box"><span class="stat-val stat-purple" id="home-stat-relations">{{ initial_kb.stats.relations }}</span><span class="stat-lbl">Relations</span></div>
+                <div class="stat-box"><span class="stat-val stat-green" id="home-stat-coverage">{{ initial_kb.stats.coverage_percent }}%</span><span class="stat-lbl">Coverage</span></div>
+                <div class="stat-box"><span class="stat-val stat-blue" id="home-stat-eval">Not run</span><span class="stat-lbl">Last Eval Accuracy</span></div>
+              </div>
+            </div>
+
+            <div class="col-12 card">
+              <h2>Techniques Used</h2>
+              <div class="tech-grid">
+                <div class="tech-tile">
+                  <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.5 7.5 15.5 16.5"/></svg>
+                  <div>
+                    <h3>Knowledge representation</h3>
+                    <p class="muted small-note">Directed labelled graph (outgoing/incoming adjacency dicts) + indexed triple store.</p>
+                  </div>
+                </div>
+                <div class="tech-tile">
+                  <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                  <div>
+                    <h3>Forward-chaining inference</h3>
+                    <p class="muted small-note">Fixed-point IF-THEN materialization for transitive <code>is_a</code>, inheritance, and <code>requires</code>.</p>
+                  </div>
+                </div>
+                <div class="tech-tile">
+                  <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><polyline points="17 7 21 7 21 11"/></svg>
+                  <div>
+                    <h3>BFS / DFS search</h3>
+                    <p class="muted small-note">Breadth-First shortest multi-hop path discovery paired with DFS exploration comparison.</p>
+                  </div>
+                </div>
+                <div class="tech-tile">
+                  <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/></svg>
+                  <div>
+                    <h3>Rule-based answer templates</h3>
+                    <p class="muted small-note">Regex question matching and deterministic slot-filled replies with full proof traces.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE 1: UPLOAD ==================== -->
+        <section id="page-upload" class="page-section {% if current_view == 'upload' %}active{% endif %}">
+          <div class="page-header">
+            <div>
+              <h1>Document Upload &amp; Fact Extraction</h1>
+              <p class="muted">Upload a <code>.txt</code> file or paste controlled declarative statements to build the Knowledge Base.</p>
+            </div>
+            <div class="header-btn-group">
+              <button id="btn-load-sample" class="btn btn-secondary" type="button">Handbook (university_handbook.txt)</button>
+              <button id="btn-load-messy" class="btn btn-secondary" type="button">Messy Notes (messy_notes.txt)</button>
+            </div>
+          </div>
+
+          <div class="grid-12">
+            <div class="col-6 card">
+              <h3>Input Document</h3>
+              <form id="upload-form">
+                <label class="dropzone" for="file-input" id="dropzone">
+                  <input type="file" id="file-input" accept=".txt" />
+                  <svg class="svg-icon svg-icon-lg" style="color:var(--primary);" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <span class="dropzone-title">Drop a <code>.txt</code> file here or click to browse</span>
+                  <span class="dropzone-hint" id="selected-file-name">No file selected</span>
+                </label>
+
+                <div class="divider-or"><span>OR PASTE DECLARATIVE STATEMENTS</span></div>
+
+                <label for="doc-textarea" class="small-note" style="font-weight:700;display:block;margin-bottom:6px;">Statement Editor (one fact per sentence)</label>
+                <div class="editor-shell">
+                  <div id="line-numbers" class="line-numbers" aria-hidden="true">1</div>
+                  <textarea id="doc-textarea" placeholder="AID201A is a course.&#10;Dr Padma teaches AID201A.">{{ sample_text }}</textarea>
+                </div>
+
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Build Knowledge Base</button>
+                  <button type="button" id="btn-clear-text" class="btn btn-ghost">Clear</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="col-6 stack">
+              <div class="card">
+                <h3>Extraction Pipeline &amp; Stats</h3>
+                <div class="pipeline-wrap" id="build-pipeline">
+                  <div class="pipeline-steps">
+                    <span class="pipe-step" data-stage="0">Statements</span>
+                    <span class="pipe-arrow">&rarr;</span>
+                    <span class="pipe-step" data-stage="1">Pattern rules</span>
+                    <span class="pipe-arrow">&rarr;</span>
+                    <span class="pipe-step" data-stage="2">Triples</span>
+                    <span class="pipe-arrow">&rarr;</span>
+                    <span class="pipe-step" data-stage="3">Graph</span>
+                  </div>
+                  <div class="pipe-track"><div class="pipe-fill" id="build-pipe-fill"></div></div>
+                </div>
+
+                <div class="stats-grid-3">
+                  <div class="stat-box"><span class="stat-val stat-indigo" id="up-stat-stmts">{{ initial_kb.stats.statements }}</span><span class="stat-lbl">Statements</span></div>
+                  <div class="stat-box"><span class="stat-val stat-cyan" id="up-stat-triples">{{ initial_kb.stats.triples }}</span><span class="stat-lbl">Triples</span></div>
+                  <div class="stat-box"><span class="stat-val stat-teal" id="up-stat-entities">{{ initial_kb.stats.entities }}</span><span class="stat-lbl">Entities</span></div>
+                  <div class="stat-box"><span class="stat-val stat-amber" id="up-stat-unparsed">{{ initial_kb.stats.unparsed }}</span><span class="stat-lbl">Unparsed</span></div>
+                  <div class="stat-box"><span class="stat-val stat-green" id="up-stat-coverage">{{ initial_kb.stats.coverage_percent }}%</span><span class="stat-lbl">Coverage</span></div>
+                  <div class="stat-box"><span class="stat-val stat-purple" id="up-stat-relations">{{ initial_kb.stats.relations }}</span><span class="stat-lbl">Relations</span></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>Parsed vs Unparsed Statements</h3>
+                <div id="upload-donut-chart" class="chart-center-wrap"></div>
+              </div>
+            </div>
+
+            <div class="col-6 card">
+              <h3>Relations Breakdown</h3>
+              <div id="upload-rel-chart"></div>
+            </div>
+
+            <div class="col-6 card">
+              <h3>Unparsed statements</h3>
+              <p class="muted small-note" style="margin-bottom:10px;">Why unparsed: sentences using prose, questions, or passive clauses outside the 9 deterministic regex patterns are quarantined here instead of guessed.</p>
+              <div id="upload-unparsed-container"></div>
+            </div>
+
+            <div class="col-12 card">
+              <div class="card-toolbar">
+                <h3>Statement to Triple Mapping</h3>
+                <a href="/kb" data-page="kb" class="btn btn-secondary btn-sm nav-jump">Open Interactive Graph &rarr;</a>
+              </div>
+              <div id="upload-empty-state" class="empty-state hidden">
+                <p><strong>No Knowledge Base loaded yet.</strong> Load the university handbook sample to explore triples and reasoning.</p>
+                <button type="button" id="empty-load-btn" class="btn btn-primary btn-sm">Load Sample Handbook</button>
+              </div>
+              <div id="upload-mapping-wrap" class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Stmt #</th>
+                      <th>Source Statement</th>
+                      <th>Matched Rule</th>
+                      <th>Extracted Triple (Subject &middot; Relation &middot; Object)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="upload-mapping-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE 2: KNOWLEDGE BASE ==================== -->
+        <section id="page-kb" class="page-section {% if current_view == 'kb' %}active{% endif %}">
+          <div class="page-header">
+            <div>
+              <h1>Knowledge Base &amp; Directed Labelled Graph</h1>
+              <p class="muted">Explore entities coloured by type, relations coloured by predicate, inferred derivations, and source statements.</p>
+            </div>
+          </div>
+
+          <div class="grid-12">
+            <div class="col-12 stats-grid-6">
+              <div class="stat-box"><span class="stat-val stat-indigo" id="kb-stat-statements">{{ initial_kb.stats.statements }}</span><span class="stat-lbl">Statements</span></div>
+              <div class="stat-box"><span class="stat-val stat-cyan" id="kb-stat-triples">{{ initial_kb.stats.triples }}</span><span class="stat-lbl">Base Triples</span></div>
+              <div class="stat-box"><span class="stat-val stat-teal" id="kb-stat-entities">{{ initial_kb.stats.entities }}</span><span class="stat-lbl">Entities</span></div>
+              <div class="stat-box"><span class="stat-val stat-purple" id="kb-stat-relations">{{ initial_kb.stats.relations }}</span><span class="stat-lbl">Relations</span></div>
+              <div class="stat-box"><span class="stat-val stat-amber" id="kb-stat-unparsed">{{ initial_kb.stats.unparsed }}</span><span class="stat-lbl">Unparsed</span></div>
+              <div class="stat-box"><span class="stat-val stat-green" id="kb-stat-coverage">{{ initial_kb.stats.coverage_percent }}%</span><span class="stat-lbl">Coverage</span></div>
+            </div>
+
+            <div class="col-12 card graph-card no-lift" id="kb-graph-card">
+              <div class="card-toolbar">
+                <div>
+                  <h2>Interactive Knowledge Graph</h2>
+                  <p class="muted small-note">Hover or click any node/edge to reveal labels. Drag nodes, zoom, or inspect neighbours.</p>
+                </div>
+                <div class="graph-controls">
+                  <label class="inferred-toggle">
+                    <input type="checkbox" id="toggle-inferred-edges" />
+                    <span>Show inferred edges</span>
+                  </label>
+                  <input type="text" id="graph-search" placeholder="Search entity..." class="input-sm" aria-label="Search graph entity" />
+                  <button type="button" id="graph-zoom-in" class="btn btn-secondary btn-sm" aria-label="Zoom In">+</button>
+                  <button type="button" id="graph-zoom-out" class="btn btn-secondary btn-sm" aria-label="Zoom Out">&minus;</button>
+                  <button type="button" id="graph-fit-btn" class="btn btn-secondary btn-sm">Fit</button>
+                  <button type="button" id="graph-fullscreen-btn" class="btn btn-secondary btn-sm" aria-label="Toggle Fullscreen Graph">Fullscreen</button>
+                </div>
+              </div>
+
+              <div class="graph-legends-row">
+                <div class="node-legend" aria-label="Node type colour legend">
+                  <span class="legend-title">Node Types:</span>
+                  <span class="node-leg-item"><span class="node-dot dot-course"></span>course</span>
+                  <span class="node-leg-item"><span class="node-dot dot-subject"></span>subject</span>
+                  <span class="node-leg-item"><span class="node-dot dot-person"></span>person</span>
+                  <span class="node-leg-item"><span class="node-dot dot-place"></span>place/semester</span>
+                  <span class="node-leg-item"><span class="node-dot dot-concept"></span>concept</span>
+                </div>
+                <div id="graph-relation-filters" class="rel-checkbox-group" aria-label="Relation filters"></div>
+                <svg id="fixed-relation-legend-svg" width="100%" height="34" viewBox="0 0 820 34" aria-label="Fixed SVG Relation Colour Legend"></svg>
+              </div>
+
+              <div class="graph-layout">
+                <div class="graph-stage" id="graph-stage">
+                  <svg id="kb-graph-svg" width="100%" height="580" role="img" aria-label="Knowledge Base Directed Labelled Graph"></svg>
+                </div>
+                <aside class="node-inspector" id="node-inspector">
+                  <h3>Node Inspector</h3>
+                  <p class="muted small-note">Click any node in the graph to inspect its type, outgoing/incoming facts, inferred facts, and source statements.</p>
+                </aside>
+              </div>
+            </div>
+
+            <div class="col-12 card no-lift">
+              <div class="card-toolbar">
+                <div class="subtab-bar">
+                  <button type="button" class="subtab active" data-kbtab="base-triples">Base Triples (<span id="count-base">{{ initial_kb.triples|length }}</span>)</button>
+                  <button type="button" class="subtab" data-kbtab="inferred-triples">Inferred (<span id="count-inferred">{{ initial_kb.inferred_triples|length }}</span>)</button>
+                  <button type="button" class="subtab" data-kbtab="unparsed-stmts">Unparsed (<span id="count-unparsed">{{ initial_kb.unparsed|length }}</span>)</button>
+                  <button type="button" class="subtab" data-kbtab="active-rules">IF-THEN Rules</button>
+                </div>
+                <div class="filter-bar">
+                  <select id="kb-relation-filter" class="input-sm" aria-label="Filter triples by relation">
+                    <option value="">All Relations</option>
+                  </select>
+                  <input type="text" id="kb-table-search" placeholder="Search triples..." class="input-sm" aria-label="Search triples table" />
+                </div>
+              </div>
+
+              <div id="kbtab-base-triples" class="kbtab-panel active">
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th class="sortable-th" data-sort="subject_display">Subject &#8645;</th>
+                        <th class="sortable-th" data-sort="relation">Relation &#8645;</th>
+                        <th class="sortable-th" data-sort="object_display">Object &#8645;</th>
+                        <th>Source Statement</th>
+                        <th class="sortable-th" data-sort="statement_number">Stmt # &#8645;</th>
+                      </tr>
+                    </thead>
+                    <tbody id="triples-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div id="kbtab-inferred-triples" class="kbtab-panel">
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Subject</th>
+                        <th>Relation</th>
+                        <th>Object</th>
+                        <th>Rule Applied</th>
+                        <th>Derivation Chain</th>
+                      </tr>
+                    </thead>
+                    <tbody id="inferred-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div id="kbtab-unparsed-stmts" class="kbtab-panel">
+                <div id="unparsed-container"></div>
+              </div>
+
+              <div id="kbtab-active-rules" class="kbtab-panel">
+                <div id="rules-container" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE 3: ASK QUESTIONS ==================== -->
+        <section id="page-ask" class="page-section {% if current_view == 'ask' %}active{% endif %}">
+          <div class="page-header">
+            <div>
+              <h1>Ask Questions</h1>
+              <p class="muted">Chat-style deterministic QA paired with a live Reasoning Panel, step-by-step timeline, and animated BFS/DFS search.</p>
+            </div>
+            <button id="btn-clear-chat" class="btn btn-secondary" type="button">Clear Conversation</button>
+          </div>
+
+          <div class="grid-12">
+            <div class="col-7 card chat-card no-lift">
+              <div id="chat-messages" class="chat-messages">
+                <div class="chat-msg bot">
+                  <div class="chat-bubble">
+                    <div class="answer-text-lg">Ask any question supported by the active Knowledge Base.</div>
+                    <p class="muted small-note">Click a suggested question on the right or type your own below.</p>
+                  </div>
+                </div>
+              </div>
+              <form id="ask-form" class="chat-input-bar">
+                <input type="text" id="question-input" placeholder="e.g., What are all prerequisites of AID201A?" autocomplete="off" required aria-label="Enter your question" />
+                <button type="submit" class="btn btn-primary">Ask</button>
+              </form>
+            </div>
+
+            <div class="col-5 reasoning-panel">
+              <div class="card no-lift" id="live-reasoning-panel">
+                <div class="card-toolbar">
+                  <h3>Live Reasoning Panel</h3>
+                  <span id="rp-type-badge" class="badge badge-rel">Ready</span>
+                </div>
+                <div id="rp-content">
+                  <p class="muted small-note">Ask a question or click <strong>Replay reasoning</strong> on any answer to watch template matching, rule inference, and BFS/DFS node exploration.</p>
+                </div>
+                <div id="rp-graph-box" class="hidden" style="margin-top:12px;">
+                  <div class="card-toolbar" style="margin-bottom:6px;">
+                    <strong class="small-note">BFS / DFS Search Visualization</strong>
+                    <span id="rp-visited-counter" class="badge badge-multihop">Nodes visited: 0</span>
+                  </div>
+                  <svg id="rp-mini-svg" class="mini-search-svg" viewBox="0 0 440 210"></svg>
+                </div>
+              </div>
+
+              <div class="card no-lift">
+                <h3>Suggested Questions</h3>
+                <div class="chip-group">
+                  <h4><span class="badge badge-direct">Direct</span></h4>
+                  <button type="button" class="q-chip" data-q="What is AID201A?">What is AID201A?</button>
+                  <button type="button" class="q-chip" data-q="Who teaches AID201A?">Who teaches AID201A?</button>
+                  <button type="button" class="q-chip" data-q="In which semester is AID201A offered?">In which semester is AID201A offered?</button>
+                </div>
+                <div class="chip-group">
+                  <h4><span class="badge badge-inferred">Inferred</span></h4>
+                  <button type="button" class="q-chip" data-q="Is AID201A an academic unit?">Is AID201A an academic unit?</button>
+                  <button type="button" class="q-chip" data-q="What does AID201A have?">What does AID201A have?</button>
+                  <button type="button" class="q-chip" data-q="Does Deep Learning require Mathematics?">Does Deep Learning require Mathematics?</button>
+                </div>
+                <div class="chip-group">
+                  <h4><span class="badge badge-multihop">Multi-hop</span></h4>
+                  <button type="button" class="q-chip" data-q="What are all prerequisites of AID201A?">What are all prerequisites of AID201A?</button>
+                  <button type="button" class="q-chip" data-q="Where is AID201A located?">Where is AID201A located?</button>
+                  <button type="button" class="q-chip" data-q="How is AID201A connected to Ramaiah University?">How is AID201A connected to Ramaiah University?</button>
+                </div>
+                <div class="chip-group" style="margin-bottom:0;">
+                  <h4><span class="badge badge-notfound">Unanswerable</span></h4>
+                  <button type="button" class="q-chip" data-q="Who teaches Quantum Computing?">Who teaches Quantum Computing?</button>
+                  <button type="button" class="q-chip" data-q="Is Mathematics a professor?">Is Mathematics a professor?</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE 4: EVALUATION ==================== -->
+        <section id="page-evaluate" class="page-section {% if current_view == 'evaluate' %}active{% endif %}">
+          <div class="page-header">
+            <div>
+              <h1>Evaluation Benchmark</h1>
+              <p class="muted">30 controlled benchmark questions (10 Direct, 8 Inferred, 6 Multi-hop, 6 Unanswerable) plus 6 separate paraphrased known-limitation tests.</p>
+            </div>
+            <div class="eval-actions">
+              <button id="btn-run-eval" class="btn btn-primary" type="button">Run Evaluation</button>
+              <a id="btn-download-csv" href="/api/evaluate/csv" class="btn btn-secondary">Download CSV</a>
+              <button id="btn-print-report" class="btn btn-secondary" type="button">Download Report Summary (PDF/Print)</button>
+            </div>
+          </div>
+
+          <div id="eval-progress-wrap" class="eval-progress-wrap hidden">
+            <div class="card-toolbar" style="margin-bottom:8px;">
+              <strong id="eval-progress-text">Evaluating questions...</strong>
+              <span id="eval-progress-pct" class="badge badge-inferred">0%</span>
+            </div>
+            <div class="pipe-track"><div class="pipe-fill" id="eval-progress-fill"></div></div>
+          </div>
+
+          <div id="eval-empty" class="card empty-state">
+            <h3>Ready to Benchmark KnowQ</h3>
+            <p class="muted">Click <strong>Run Evaluation</strong> to stream all 30 core questions and 6 known-limitation paraphrases, compute Precision/Recall/F1, and render SVG charts.</p>
+          </div>
+
+          <div id="eval-skeleton" class="card hidden" aria-hidden="true">
+            <div class="skeleton-line" style="width:45%;"></div>
+            <div class="skeleton-line" style="width:90%;"></div>
+            <div class="skeleton-line" style="width:75%;"></div>
+          </div>
+
+          <div id="eval-results-wrap" class="hidden">
+            <div class="grid-12">
+              <div class="col-12 stats-grid-7" id="eval-metrics-grid"></div>
+
+              <div class="col-6 card">
+                <h3>Accuracy by Question Type</h3>
+                <div id="eval-grouped-chart"></div>
+              </div>
+
+              <div class="col-6 card">
+                <h3>Pass vs Fail (30 Core Questions)</h3>
+                <div id="eval-donut-chart" class="chart-center-wrap"></div>
+              </div>
+
+              <div class="col-6 card">
+                <h3>Confusion Matrix Heatmap</h3>
+                <div id="eval-confusion-wrap" class="table-wrap"></div>
+              </div>
+
+              <div class="col-6 card">
+                <h3>Response-Time Distribution (ms)</h3>
+                <div id="eval-latency-chart"></div>
+              </div>
+
+              <div class="col-12 card no-lift">
+                <div class="card-toolbar">
+                  <h3>Benchmark Results Table (30 Core Questions)</h3>
+                  <div class="filter-bar">
+                    <select id="eval-filter-status" class="input-sm" aria-label="Filter evaluation by pass or fail">
+                      <option value="all">All Statuses</option>
+                      <option value="passed">Passed Only</option>
+                      <option value="failed">Failed Only</option>
+                    </select>
+                    <select id="eval-filter-type" class="input-sm" aria-label="Filter evaluation by question type">
+                      <option value="">All Types</option>
+                      <option value="Direct">Direct</option>
+                      <option value="Inferred">Inferred</option>
+                      <option value="Multi-hop">Multi-hop</option>
+                      <option value="Not found">Unanswerable (Not found)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>Question</th>
+                        <th>Expected Answer</th>
+                        <th>Actual Answer</th>
+                        <th>Type</th>
+                        <th>Method Used</th>
+                        <th>Time (ms)</th>
+                        <th>Result</th>
+                      </tr>
+                    </thead>
+                    <tbody id="eval-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="col-12 card no-lift" style="border-left:4px solid var(--warn);">
+                <div class="card-toolbar">
+                  <div>
+                    <h3>Known Limitations (6 Paraphrased Synonym Queries)</h3>
+                    <p class="muted small-note">Reported separately from the 30-question core accuracy so benchmark results stay honest.</p>
+                  </div>
+                  <span id="eval-limitation-badge" class="badge badge-limitation">0 / 6 answered</span>
+                </div>
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>Paraphrased Question</th>
+                        <th>Actual Output</th>
+                        <th>Why It Fails (Known Limitation)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="eval-limitation-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="col-12 card">
+                <h3>How to Read These Metrics</h3>
+                <div class="tech-grid">
+                  <div class="method-card" style="margin-bottom:0;">
+                    <h4>Accuracy &amp; Unanswerable Detection</h4>
+                    <p class="muted small-note"><strong>Accuracy</strong> is the share of the 30 core questions where both the predicted answer and reasoning category match ground truth. <strong>Unanswerable Detection</strong> measures how reliably unsupported questions return <em>"The document does not contain this information."</em> without guessing.</p>
+                  </div>
+                  <div class="method-card" style="margin-bottom:0;">
+                    <h4>Precision, Recall, F1 &amp; Coverage</h4>
+                    <p class="muted small-note"><strong>Precision</strong> measures how often returned answers are factually right; <strong>Recall</strong> measures how many answerable questions were answered; <strong>F1</strong> balances both. <strong>Coverage</strong> is the percentage of document statements successfully converted into KB triples.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE 5: JUSTIFICATION & EXPLAINER ==================== -->
+        <section id="page-justification" class="page-section {% if current_view == 'justification' %}active{% endif %}">
+          <div class="page-header">
+            <div>
+              <h1>Justification, Architecture &amp; Technique Explainer</h1>
+              <p class="muted">AID201A Artificial Intelligence &mdash; Why Knowledge Representation, Inference &amp; Graph Search fit this problem.</p>
+            </div>
+            <button type="button" id="btn-print-just" class="btn btn-secondary">Print / Save PDF</button>
+          </div>
+
+          <div class="grid-12">
+            <!-- Interactive Technique Explainer -->
+            <div class="col-12 card no-lift">
+              <div class="card-toolbar">
+                <div>
+                  <h2>Interactive Technique Explainer</h2>
+                  <p class="muted small-note">Test deterministic regex extraction and question template matching live in your browser.</p>
+                </div>
+              </div>
+              <div class="grid-12">
+                <div class="col-6">
+                  <h4>1. Fact Statement &rarr; Triple Extractor</h4>
+                  <input type="text" id="explainer-fact-input" value="AID201A requires Programming." aria-label="Test fact statement" />
+                  <div id="explainer-fact-out" style="margin-top:10px;"></div>
+                </div>
+                <div class="col-6">
+                  <h4>2. Question &rarr; Template &amp; Engine Matcher</h4>
+                  <select id="explainer-q-select" aria-label="Choose a sample question">
+                    <option value="What is AID201A?">What is AID201A?</option>
+                    <option value="Who teaches AID201A?">Who teaches AID201A?</option>
+                    <option value="Is AID201A an academic unit?">Is AID201A an academic unit?</option>
+                    <option value="What does AID201A have?">What does AID201A have?</option>
+                    <option value="What are all prerequisites of AID201A?">What are all prerequisites of AID201A?</option>
+                    <option value="Who instructs AID201A?">Who instructs AID201A? (paraphrase)</option>
+                  </select>
+                  <div id="explainer-q-out" style="margin-top:10px;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-6 card">
+              <h3>Problem Statement</h3>
+              <p class="muted small-note">Accept a controlled declarative document, construct a structured Knowledge Base from it, and answer user questions using <strong>only</strong> the stored facts &mdash; without NLP libraries, embeddings, RAG, or LLMs.</p>
+              <h3 style="margin-top:16px;">Why This Approach</h3>
+              <p class="muted small-note">A rule-based Knowledge Graph transforms flat sentences into typed relations so the system can verify exact answers, deduce implicit facts with formal IF-THEN rules, traverse multi-hop chains via BFS/DFS, and refuse to guess on missing facts.</p>
+            </div>
+
+            <div class="col-6 card">
+              <h3>Marking Scheme Mapping</h3>
+              <div class="rubric-card">
+                <div><strong>Document Processing &amp; KB Construction</strong><div class="muted small-note">3 Marks &middot; Regex extractor, graph + triples, unparsed tracking</div></div>
+                <a href="/upload" data-page="upload" class="btn btn-secondary btn-sm nav-jump">Upload &amp; KB</a>
+              </div>
+              <div class="rubric-card">
+                <div><strong>Question Processing &amp; Reasoning</strong><div class="muted small-note">7 Marks &middot; Templates, Forward Chaining, BFS/DFS Search</div></div>
+                <a href="/ask" data-page="ask" class="btn btn-secondary btn-sm nav-jump">Ask Questions</a>
+              </div>
+              <div class="rubric-card" style="margin-bottom:0;">
+                <div><strong>Answer Generation &amp; Evaluation</strong><div class="muted small-note">5 Marks &middot; Templates, 30-Q benchmark, P/R/F1, CSV</div></div>
+                <a href="/evaluate" data-page="evaluate" class="btn btn-secondary btn-sm nav-jump">Evaluation</a>
+              </div>
+            </div>
+
+            <div class="col-12 card no-lift">
+              <h3>System Architecture (Offline Pipeline)</h3>
+              <svg class="arch-svg" viewBox="0 0 980 120" role="img" aria-label="Architecture Diagram: Document to Extractor to Knowledge Graph to Inference Engine to Query Engine to Answer">
+                <defs>
+                  <linearGradient id="archGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#0F766E"/>
+                    <stop offset="55%" stop-color="#0284C7"/>
+                    <stop offset="100%" stop-color="#06B6D4"/>
+                  </linearGradient>
+                  <marker id="archArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                    <path d="M0 1 L10 5 L0 9 z" fill="#0F766E"/>
+                  </marker>
+                </defs>
+                <g font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="700" text-anchor="middle">
+                  <rect x="10" y="25" width="132" height="68" rx="12" fill="url(#archGrad)"/><text x="76" y="55" fill="#fff">Document</text><text x="76" y="74" fill="#E0F2FE" font-size="11" font-weight="500">.txt / pasted</text>
+                  <line x1="142" y1="59" x2="170" y2="59" stroke="#0F766E" stroke-width="2.5" marker-end="url(#archArrow)"/>
+                  <rect x="174" y="25" width="136" height="68" rx="12" fill="#EAF1F6" stroke="#0F766E" stroke-width="1.8"/><text x="242" y="55" fill="#0F172A">Extractor</text><text x="242" y="74" fill="#475569" font-size="11" font-weight="500">Regex + unparsed</text>
+                  <line x1="310" y1="59" x2="338" y2="59" stroke="#0F766E" stroke-width="2.5" marker-end="url(#archArrow)"/>
+                  <rect x="342" y="25" width="146" height="68" rx="12" fill="#ECFEFF" stroke="#06B6D4" stroke-width="1.8"/><text x="415" y="55" fill="#0F172A">Knowledge Graph</text><text x="415" y="74" fill="#475569" font-size="11" font-weight="500">Adj dicts + triples</text>
+                  <line x1="488" y1="59" x2="516" y2="59" stroke="#0F766E" stroke-width="2.5" marker-end="url(#archArrow)"/>
+                  <rect x="520" y="25" width="146" height="68" rx="12" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.8"/><text x="593" y="55" fill="#0F172A">Inference Engine</text><text x="593" y="74" fill="#475569" font-size="11" font-weight="500">Rules + BFS/DFS</text>
+                  <line x1="666" y1="59" x2="694" y2="59" stroke="#0F766E" stroke-width="2.5" marker-end="url(#archArrow)"/>
+                  <rect x="698" y="25" width="136" height="68" rx="12" fill="#ECFDF5" stroke="#10B981" stroke-width="1.8"/><text x="766" y="55" fill="#0F172A">Query Engine</text><text x="766" y="74" fill="#475569" font-size="11" font-weight="500">Regex templates</text>
+                  <line x1="834" y1="59" x2="862" y2="59" stroke="#0F766E" stroke-width="2.5" marker-end="url(#archArrow)"/>
+                  <rect x="866" y="25" width="104" height="68" rx="12" fill="url(#archGrad)"/><text x="918" y="55" fill="#fff">Answer</text><text x="918" y="74" fill="#E0F2FE" font-size="11" font-weight="500">+ proof trace</text>
+                </g>
+              </svg>
+            </div>
+
+            <div class="col-12 card no-lift">
+              <h3>Keyword Matching vs Rule-Based Knowledge Graph</h3>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Criterion</th>
+                      <th>Keyword / Overlap Matching</th>
+                      <th>KnowQ (Rule-Based Knowledge Graph)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td><strong>Explainability</strong></td><td>Opaque token-overlap score</td><td>Full proof trace + exact source statement #</td></tr>
+                    <tr><td><strong>Real inference</strong></td><td>None (misses unstated implicit facts)</td><td>Forward-chaining IF-THEN deduction</td></tr>
+                    <tr><td><strong>Training data</strong></td><td>Often needs IDF corpus / stopword tuning</td><td>Zero training data required</td></tr>
+                    <tr><td><strong>Determinism</strong></td><td>Ties / threshold sensitivity</td><td>100% deterministic symbol matching</td></tr>
+                    <tr><td><strong>NLP / RAG compliance</strong></td><td>Violates no-word-overlap / no-stopword rule</td><td>Fully compliant (regex + graph + logic)</td></tr>
+                    <tr><td><strong>Handles multi-hop</strong></td><td>Fails across separated sentences</td><td>BFS shortest path + DFS comparison</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="col-12 card">
+              <h3>Techniques Used &amp; Worked Examples</h3>
+              <div class="tech-grid">
+                <div class="method-card" style="margin-bottom:0;">
+                  <span class="badge badge-direct">Knowledge Representation</span>
+                  <p class="small-note"><strong>Worked example:</strong> <code>"Dr Padma teaches AID201A."</code> becomes directed edge <code>(dr padma, teaches, aid201a)</code> in <code>outgoing["dr padma"]</code> and <code>incoming["aid201a"]</code> with Stmt #22.</p>
+                </div>
+                <div class="method-card" style="margin-bottom:0;">
+                  <span class="badge badge-inferred">Forward Chaining</span>
+                  <p class="small-note"><strong>Worked example:</strong> <code>(aid201a, is_a, course)</code> + <code>(course, has, syllabus)</code> fires <code>Property inheritance via is_a</code> &rArr; <code>(aid201a, has, syllabus)</code>.</p>
+                </div>
+                <div class="method-card" style="margin-bottom:0;">
+                  <span class="badge badge-multihop">BFS / DFS Graph Search</span>
+                  <p class="small-note"><strong>Worked example:</strong> <code>"Where is AID201A located?"</code> traverses <code>AID201A &rarr;[part_of] Computer Science &rarr;[located_in] Block B</code> in 2 hops.</p>
+                </div>
+                <div class="method-card" style="margin-bottom:0;">
+                  <span class="badge badge-rel">Rule-Based Answer Templates</span>
+                  <p class="small-note"><strong>Worked example:</strong> <code>"In which semester is AID201A offered?"</code> matches <code>IN_WHICH_SEMESTER</code> and fills <code>"&lt;X&gt; is offered in &lt;sem&gt;."</code></p>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-6 card" style="border-left:4px solid var(--warn);">
+              <h3>Honest Limitations</h3>
+              <ul class="pattern-list">
+                <li><strong>Controlled Sentence Format:</strong> Complex prose outside the 9 declarative regex patterns is marked as <code>unparsed</code>.</li>
+                <li><strong>Fixed Question Templates:</strong> Questions outside supported templates return <em>"The document does not contain this information."</em></li>
+                <li><strong>No Synonyms or Stemming:</strong> Normalization uses trimming and case-folding only, so <em>"instructs"</em> does not match <em>"teaches"</em>.</li>
+              </ul>
+            </div>
+
+            <div class="col-6 card" style="border-left:4px solid var(--accent);">
+              <h3>Future Work</h3>
+              <ul class="pattern-list">
+                <li><strong>Domain Grammar Packs:</strong> User-editable JSON extraction &amp; question pattern tables for legal or medical handbooks.</li>
+                <li><strong>Negation &amp; Temporal Rules:</strong> Explicit <code>not_offered_in</code> and semester ordering predicates.</li>
+                <li><strong>Multi-Document Provenance:</strong> Track cross-file citations while preserving zero-NLP determinism.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="app-footer">
+        <div class="footer-inner">
+          <span><strong>AID201A Artificial Intelligence</strong> &middot; KnowQ &ndash; Rule-Based Document Question Answering System</span>
+          <span>Built without NLP or RAG &middot; Ramaiah University of Applied Sciences</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script id="initial-kb-data" type="application/json">{{ initial_kb | tojson }}</script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}?v=3"></script>
+  <script src="{{ url_for('static', filename='js/graph.js') }}?v=3"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=3"></script>
+</body>
+</html>
