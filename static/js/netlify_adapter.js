@@ -6,7 +6,7 @@
 (function () {
   if (!window.KNOWQ_STATIC_MODE) return;
 
-  const NOT_FOUND_ANSWER = "The document does not contain this information.";
+  const NOT_FOUND_ANSWER = "I could not find sufficient information to answer this question in the current Knowledge Base. Please upload the relevant official document.";
   const INHERITABLE_RELATIONS = ["has", "requires", "offered_in", "part_of", "located_in"];
   const CATEGORIES = ["Direct", "Inferred", "Multi-hop", "Not found"];
 
@@ -949,6 +949,18 @@
     if (path === "/api/evaluate") {
       lastEvalReport = await origFetch("/data/default_eval.json").then((r) => r.json());
       return jsonResp(lastEvalReport);
+    }
+
+    if (path === "/api/documents") {
+      return jsonResp({ documents: [], index_stats: { documents: 1, verified_facts: activeKB.triples.length, placeholder_facts: 0, keywords: activeKB.entities.length, inverted_index_entries: activeKB.triples.length } });
+    }
+
+    if (path === "/api/categories") {
+      return jsonResp({ categories: [] });
+    }
+
+    if (path === "/api/history") {
+      return jsonResp({ history: [] });
     }
 
     return origFetch(url, opts);

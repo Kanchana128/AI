@@ -11,6 +11,7 @@ import shutil
 
 from evaluation.evaluate import load_test_questions, run_evaluation
 from kb.knowledge_base import KnowledgeBase
+from kb.ruas_taxonomy import RUAS_CATEGORIES
 from reasoning.query_engine import QueryEngine
 from reasoning.rules import list_rules
 
@@ -60,6 +61,36 @@ def build_kb_payload(kb: KnowledgeBase) -> dict:
         ],
         "graph": graph,
         "rules": list_rules(),
+        "categories": [
+            {
+                "name": c["name"],
+                "description": c["description"],
+                "display_order": idx,
+                "verified_facts": 0,
+                "placeholder_facts": 0,
+            }
+            for idx, c in enumerate(RUAS_CATEGORIES, 1)
+        ],
+        "documents": [
+            {
+                "id": 1,
+                "filename": kb.source_name,
+                "file_type": "txt",
+                "category": "Academic Regulations",
+                "page_count": 1,
+                "fact_count": len(kb.triples),
+                "is_verified_official": True,
+                "is_placeholder": False,
+                "raw_text": "",
+            }
+        ],
+        "index_stats": {
+            "documents": 1,
+            "verified_facts": len(kb.triples),
+            "placeholder_facts": 0,
+            "keywords": len(kb.entities),
+            "inverted_index_entries": len(kb.triples),
+        },
     }
 
 
@@ -110,22 +141,21 @@ def render_static_html(initial_kb: dict, sample_text: str) -> str:
     # Inject static-mode bootstrap + client adapter right before charts.js
     adapter_tag = (
         '<script>window.KNOWQ_STATIC_MODE = true;</script>\n'
-        '  <script src="/static/js/netlify_adapter.js?v=4"></script>\n  '
+        '  <script src="/static/js/netlify_adapter.js?v=7"></script>\n  '
     )
-    raw = raw.replace(
-        '<script src="/static/js/charts.js?v=3"></script>',
-        adapter_tag + '<script src="/static/js/charts.js?v=3"></script>',
+    raw = re.sub(
+        r'<script src="/static/js/charts\.js(?:\?v=\d+)?"></script>',
+        adapter_tag + r'<script src="/static/js/charts.js?v=7"></script>',
+        raw,
     )
     return raw
 
 
 def main() -> None:
-    if DIST.exists():
-        shutil.rmtree(DIST)
     DIST.mkdir(parents=True, exist_ok=True)
 
-    # Copy static assets
-    shutil.copytree(ROOT / "static", DIST / "static")
+    # Copy static assets safely (dirs_exist_ok avoids Windows/OneDrive rmtree locks)
+    shutil.copytree(ROOT / "static", DIST / "static", dirs_exist_ok=True)
 
     # Build initial KB and export static JSON datasets
     sample_text = SAMPLE_PATH.read_text(encoding="utf-8")

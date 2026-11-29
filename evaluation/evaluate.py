@@ -1,4 +1,4 @@
-"""Deterministic evaluation harness for KnowQ."""
+"""Deterministic evaluation harness for RUAS Student Knowledge Hub."""
 
 import csv
 import io
@@ -8,7 +8,8 @@ from typing import Dict, List, Optional
 
 from kb.extractor import normalize_entity
 from kb.knowledge_base import KnowledgeBase
-from reasoning.query_engine import NOT_FOUND_ANSWER, QueryEngine
+from reasoning.answer_generator import NOT_FOUND_ANSWER
+from reasoning.query_engine import QueryEngine
 
 CATEGORIES = ["Direct", "Inferred", "Multi-hop", "Not found"]
 
@@ -55,6 +56,8 @@ def run_evaluation(
 
     core_total = 0
     core_passed = 0
+    core_incorrect = 0
+    core_unanswered = 0
     core_time_ms = 0.0
     tp_answerable = 0
     fp_answerable = 0
@@ -86,6 +89,11 @@ def run_evaluation(
             core_time_ms += res["response_time_ms"]
             if passed:
                 core_passed += 1
+            elif pred_type == "Not found":
+                core_unanswered += 1
+            else:
+                core_incorrect += 1
+
             by_category[exp_type]["total"] += 1
             if passed:
                 by_category[exp_type]["passed"] += 1
@@ -185,6 +193,8 @@ def run_evaluation(
         "metrics": {
             "total_questions": core_total,
             "passed_questions": core_passed,
+            "incorrect_questions": core_incorrect,
+            "unanswered_questions": core_unanswered,
             "accuracy_percent": accuracy,
             "precision_percent": precision,
             "recall_percent": recall,
@@ -204,6 +214,16 @@ def run_evaluation(
                 [confusion[exp][pred] for pred in CATEGORIES] for exp in CATEGORIES
             ],
         },
+        "incorrect_questions": [
+            r for r in results if not r.get("known_limitation") and not r["passed"]
+        ],
+        "unanswered_questions": [
+            r
+            for r in results
+            if not r.get("known_limitation")
+            and r["expected_type"] != "Not found"
+            and r["predicted_type"] == "Not found"
+        ],
         "results": results,
     }
 

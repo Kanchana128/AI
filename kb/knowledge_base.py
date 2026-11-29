@@ -1,4 +1,4 @@
-"""Knowledge Base represented as a directed labelled graph and triple list."""
+"""Knowledge Base represented as a directed labelled graph, structured facts, and triple list."""
 
 from collections import defaultdict
 from dataclasses import asdict, dataclass
@@ -15,6 +15,14 @@ class Triple:
     source_statement: str
     statement_number: int
     rule_id: str = "BASE"
+    source_document: str = "Untitled Document"
+    page_number: int = 1
+    section_heading: str = "General"
+    category: str = "Academic Regulations"
+    entity: str = ""
+    attribute: str = ""
+    val: str = ""
+    is_placeholder: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -23,11 +31,10 @@ class Triple:
 class KnowledgeBase:
     """Directed labelled graph (adjacency dictionaries) plus ordered triple store."""
 
-    def __init__(self, source_name: str = "Untitled Document") -> None:
+    def __init__(self, source_name: str = "RUAS Knowledge Base") -> None:
         self.source_name: str = source_name
         self.triples: List[Triple] = []
-        self._triple_keys: Set[Tuple[str, str, str]] = set()
-        # Directed labelled graph adjacency dictionaries
+        self._triple_keys: Set[Tuple[str, str, str, str, int]] = set()
         self.outgoing: Dict[str, List[Triple]] = defaultdict(list)
         self.incoming: Dict[str, List[Triple]] = defaultdict(list)
         self.adj: Dict[str, Dict[str, List[str]]] = defaultdict(lambda: defaultdict(list))
@@ -54,8 +61,53 @@ class KnowledgeBase:
                     source_statement=item.source_statement,
                     statement_number=item.statement_number,
                     rule_id=item.rule_id,
+                    source_document=source_name,
+                    page_number=1,
+                    entity=item.subject_display,
+                    attribute=item.relation,
+                    val=item.object_display,
                 )
             )
+        return kb
+
+    @classmethod
+    def from_sqlite_facts(
+        cls,
+        fact_rows: List[dict],
+        source_name: str = "RUAS Knowledge Base",
+        total_statements: int = 0,
+        unparsed: Optional[List[UnparsedStatement]] = None,
+    ) -> "KnowledgeBase":
+        """Construct the in-memory Knowledge Graph from SQLite non-placeholder facts."""
+        kb = cls(source_name=source_name)
+        kb.unparsed = unparsed or []
+        stmt_count = 0
+        for row in fact_rows:
+            if row.get("is_placeholder"):
+                continue
+            stmt_count += 1
+            kb.register_display_name(row["subject"], row["subject_display"])
+            kb.register_display_name(row["object"], row["object_display"])
+            kb.add_triple(
+                Triple(
+                    subject=row["subject"],
+                    relation=row["relation"],
+                    object=row["object"],
+                    source_statement=row["source_statement"],
+                    statement_number=int(row.get("statement_number", 1)),
+                    rule_id=row.get("rule_id", "BASE"),
+                    source_document=row.get("source_document", source_name),
+                    page_number=int(row.get("page_number", 1)),
+                    section_heading=row.get("section_heading", "General"),
+                    category=row.get("category", "Academic Regulations"),
+                    entity=row.get("entity", row["subject_display"]),
+                    attribute=row.get("attribute", row["relation"]),
+                    val=row.get("val", row["object_display"]),
+                    is_placeholder=bool(row.get("is_placeholder", 0)),
+                )
+            )
+        total = total_statements if total_statements > 0 else stmt_count + len(kb.unparsed)
+        kb.statements = [(i + 1, "") for i in range(total)]
         return kb
 
     def register_display_name(self, norm: str, display: str) -> None:
@@ -66,7 +118,7 @@ class KnowledgeBase:
         return self.display_names.get(norm, norm)
 
     def add_triple(self, triple: Triple) -> bool:
-        key = (triple.subject, triple.relation, triple.object)
+        key = (triple.subject, triple.relation, triple.object, triple.source_document, triple.page_number)
         if key in self._triple_keys:
             return False
         self._triple_keys.add(key)
@@ -104,7 +156,7 @@ class KnowledgeBase:
     def stats(self) -> dict:
         total_statements = len(self.statements)
         unparsed_count = len(self.unparsed)
-        parsed_count = total_statements - unparsed_count
+        parsed_count = max(0, total_statements - unparsed_count)
         coverage = round((parsed_count / total_statements) * 100.0, 2) if total_statements > 0 else 0.0
         return {
             "source_name": self.source_name,
@@ -128,6 +180,13 @@ class KnowledgeBase:
                 "object_display": self.display(t.object),
                 "source_statement": t.source_statement,
                 "statement_number": t.statement_number,
+                "source_document": t.source_document,
+                "page_number": t.page_number,
+                "section_heading": t.section_heading,
+                "category": t.category,
+                "entity": t.entity or self.display(t.subject),
+                "attribute": t.attribute or t.relation,
+                "val": t.val or self.display(t.object),
                 "rule_id": t.rule_id,
             }
             for idx, t in enumerate(self.triples)
@@ -187,6 +246,8 @@ class KnowledgeBase:
                 "rule_name": "",
                 "source_statement": t.source_statement,
                 "statement_number": t.statement_number,
+                "source_document": t.source_document,
+                "page_number": t.page_number,
             }
             for idx, t in enumerate(self.triples)
         ]

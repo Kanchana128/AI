@@ -1,4 +1,4 @@
-"""Forward-chaining rule inference and BFS/DFS graph search for KnowQ."""
+"""Forward-chaining, backward-chaining, and BFS/DFS graph search for RUAS Knowledge Hub."""
 
 from collections import defaultdict, deque
 from dataclasses import dataclass
@@ -20,6 +20,9 @@ class FactRecord:
     rule_formula: str
     source_statement: str = ""
     statement_number: int = 0
+    source_document: str = ""
+    page_number: int = 1
+    category: str = "Academic Regulations"
     premises: Tuple["FactRecord", ...] = ()
 
     @property
@@ -27,7 +30,6 @@ class FactRecord:
         return (self.subject, self.relation, self.object)
 
     def flatten_base_evidence(self) -> List["FactRecord"]:
-        """Recursively collect unique base KB facts supporting this fact."""
         seen: Set[Tuple[str, str, str]] = set()
         ordered: List[FactRecord] = []
 
@@ -44,7 +46,6 @@ class FactRecord:
         return ordered
 
     def derivation_steps(self) -> List[str]:
-        """Return human-readable derivation steps from base facts up to this fact."""
         steps: List[str] = []
         visited: Set[Tuple[str, str, str]] = set()
 
@@ -53,8 +54,9 @@ class FactRecord:
                 return
             visited.add(fact.key)
             if not fact.inferred:
+                doc_tag = f"{fact.source_document} p.{fact.page_number} " if fact.source_document else ""
                 steps.append(
-                    f"[Base #{fact.statement_number}] ({fact.subject}, {fact.relation}, {fact.object}) "
+                    f"[Base {doc_tag}#{fact.statement_number}] ({fact.subject}, {fact.relation}, {fact.object}) "
                     f'<- "{fact.source_statement}"'
                 )
             else:
@@ -121,6 +123,9 @@ def forward_chain(kb: KnowledgeBase, max_iterations: int = 20) -> InferenceStore
                 rule_formula="Direct KB assertion",
                 source_statement=t.source_statement,
                 statement_number=t.statement_number,
+                source_document=t.source_document,
+                page_number=t.page_number,
+                category=t.category,
                 premises=(),
             )
         )
@@ -132,15 +137,12 @@ def forward_chain(kb: KnowledgeBase, max_iterations: int = 20) -> InferenceStore
     for iteration in range(1, max_iterations + 1):
         new_facts: List[FactRecord] = []
         snapshot = list(store.all_facts)
-
-        # Index snapshot for deterministic rule matching
         is_a_facts = [f for f in snapshot if f.relation == "is_a"]
         requires_facts = [f for f in snapshot if f.relation == "requires"]
         by_subj: Dict[str, List[FactRecord]] = defaultdict(list)
         for f in snapshot:
             by_subj[f.subject].append(f)
 
-        # R1: IF (X, is_a, Y) AND (Y, is_a, Z) THEN (X, is_a, Z)
         for f1 in is_a_facts:
             for f2 in by_subj.get(f1.object, []):
                 if f2.relation == "is_a" and f1.subject != f2.object:
@@ -157,7 +159,6 @@ def forward_chain(kb: KnowledgeBase, max_iterations: int = 20) -> InferenceStore
                         )
                     )
 
-        # R2: IF (X, is_a, Y) AND (Y, R, Z) THEN (X, R, Z)
         for f1 in is_a_facts:
             for f2 in by_subj.get(f1.object, []):
                 if f2.relation in INHERITABLE_RELATIONS and f1.subject != f2.object:
@@ -174,7 +175,6 @@ def forward_chain(kb: KnowledgeBase, max_iterations: int = 20) -> InferenceStore
                         )
                     )
 
-        # R3: IF (X, requires, Y) AND (Y, requires, Z) THEN (X, requires, Z)
         for f1 in requires_facts:
             for f2 in by_subj.get(f1.object, []):
                 if f2.relation == "requires" and f1.subject != f2.object:
@@ -204,13 +204,98 @@ def forward_chain(kb: KnowledgeBase, max_iterations: int = 20) -> InferenceStore
 
 
 @dataclass(frozen=True)
+class BackwardProof:
+    proved: bool
+    is_direct: bool
+    evidence: List[FactRecord]
+    trace: List[str]
+    rule_name: str
+
+
+def backward_chain(kb: KnowledgeBase, subject: str, relation: str, goal_obj: str) -> BackwardProof:
+    """Goal-driven backward chaining from goal (X, R, Z) back to base KB triples."""
+    s = normalize_entity(subject)
+    g = normalize_entity(goal_obj)
+    visited: Set[Tuple[str, str, str]] = set()
+    trace: List[str] = [f"Backward-chaining goal: PROVE ({s}, {relation}, {g})"]
+
+    def _to_record(t) -> FactRecord:
+        return FactRecord(
+            subject=t.subject,
+            relation=t.relation,
+            object=t.object,
+            inferred=False,
+            rule_id="BASE",
+            rule_name="Direct fact lookup",
+            rule_formula="Direct KB assertion",
+            source_statement=t.source_statement,
+            statement_number=t.statement_number,
+            source_document=t.source_document,
+            page_number=t.page_number,
+            category=t.category,
+        )
+
+    def _prove(curr: str, rel: str, target: str, depth: int) -> Optional[Tuple[List[FactRecord], str]]:
+        state = (curr, rel, target)
+        if state in visited or depth > 10:
+            return None
+        visited.add(state)
+
+        direct = kb.find_triple(curr, rel, target)
+        if direct:
+            trace.append(
+                f"  Subgoal ({curr}, {rel}, {target}) matched Base Fact #{direct.statement_number} ({direct.source_document} p.{direct.page_number})."
+            )
+            return [_to_record(direct)], "Direct fact lookup"
+
+        # Transitive rule over same relation (is_a or requires)
+        if rel in ("is_a", "requires"):
+            for edge in kb.get_outgoing(curr, rel):
+                trace.append(f"  Trying subgoal: ({edge.object}, {rel}, {target}) via ({curr}, {rel}, {edge.object})")
+                sub = _prove(edge.object, rel, target, depth + 1)
+                if sub:
+                    ev, _ = sub
+                    rule_lbl = "Transitive is_a" if rel == "is_a" else "Transitive requires"
+                    return [_to_record(edge)] + ev, rule_lbl
+
+        # Property inheritance via is_a
+        if rel in INHERITABLE_RELATIONS:
+            for cls_edge in kb.get_outgoing(curr, "is_a"):
+                trace.append(
+                    f"  Trying inherited subgoal: ({cls_edge.object}, {rel}, {target}) via ({curr}, is_a, {cls_edge.object})"
+                )
+                sub = _prove(cls_edge.object, rel, target, depth + 1)
+                if sub:
+                    ev, _ = sub
+                    return [_to_record(cls_edge)] + ev, "Property inheritance via is_a"
+
+        return None
+
+    direct_only = kb.find_triple(s, relation, g)
+    if direct_only:
+        trace.append(f"Goal directly satisfied by Base Fact #{direct_only.statement_number}.")
+        return BackwardProof(True, True, [_to_record(direct_only)], trace, "Direct fact lookup")
+
+    res = _prove(s, relation, g, 0)
+    if res:
+        ev, rule_lbl = res
+        trace.append(f"Goal PROVED via backward chaining ({rule_lbl}).")
+        return BackwardProof(True, False, ev, trace, rule_lbl)
+
+    trace.append(f"Goal ({s}, {relation}, {g}) could not be proved from KB facts.")
+    return BackwardProof(False, False, [], trace, "Unproved")
+
+
+@dataclass(frozen=True)
 class SearchEdge:
     from_node: str
     relation: str
     to_node: str
-    direction: str  # "forward" or "reverse"
+    direction: str
     source_statement: str
     statement_number: int
+    source_document: str = ""
+    page_number: int = 1
 
     def to_dict(self, kb: Optional[KnowledgeBase] = None) -> dict:
         return {
@@ -222,6 +307,8 @@ class SearchEdge:
             "direction": self.direction,
             "source_statement": self.source_statement,
             "statement_number": self.statement_number,
+            "source_document": self.source_document,
+            "page_number": self.page_number,
         }
 
 
@@ -251,6 +338,8 @@ def _neighbors(
                     direction="forward",
                     source_statement=t.source_statement,
                     statement_number=t.statement_number,
+                    source_document=t.source_document,
+                    page_number=t.page_number,
                 )
             )
     if undirected:
@@ -264,6 +353,8 @@ def _neighbors(
                         direction="reverse",
                         source_statement=t.source_statement,
                         statement_number=t.statement_number,
+                        source_document=t.source_document,
+                        page_number=t.page_number,
                     )
                 )
     return edges
@@ -276,7 +367,6 @@ def bfs_search(
     allowed_relations: Optional[Set[str]] = None,
     undirected: bool = False,
 ) -> SearchResult:
-    """Breadth-First Search returning the shortest path and exploration metrics."""
     s = normalize_entity(start)
     t = normalize_entity(target)
     if s not in kb.entities or t not in kb.entities:
@@ -312,7 +402,6 @@ def dfs_search(
     allowed_relations: Optional[Set[str]] = None,
     undirected: bool = False,
 ) -> SearchResult:
-    """Depth-First Search for comparison against BFS."""
     s = normalize_entity(start)
     t = normalize_entity(target)
     if s not in kb.entities or t not in kb.entities:
@@ -334,7 +423,6 @@ def dfs_search(
             return SearchResult("DFS", True, path, len(visited_order), visited_order)
 
         neighbors = _neighbors(kb, curr, allowed_relations, undirected)
-        # Reverse so first neighbor in KB order is popped first
         for edge in reversed(neighbors):
             if edge.to_node not in visited:
                 stack.append((edge.to_node, path + [edge]))
@@ -345,7 +433,6 @@ def dfs_search(
 def bfs_reachable(
     kb: KnowledgeBase, start: str, relation: str
 ) -> Tuple[List[Tuple[str, List[SearchEdge]]], List[str], List[str]]:
-    """Find all reachable targets from start along a single relation via BFS and compare with DFS."""
     s = normalize_entity(start)
     if s not in kb.entities:
         return [], [], []
@@ -368,7 +455,6 @@ def bfs_reachable(
             results.append((nxt, new_path))
             queue.append((nxt, new_path))
 
-    # DFS traversal for comparison
     stack: List[str] = [s]
     visited_dfs: Set[str] = set()
     dfs_order: List[str] = []

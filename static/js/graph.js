@@ -579,6 +579,10 @@
           this._renderInspector(node.id);
           this._updateHoverFocus();
         });
+        g.addEventListener("dblclick", (ev) => {
+          ev.stopPropagation();
+          if (window.KnowQPlatform) window.KnowQPlatform.openArticle(node.id);
+        });
 
         vp.appendChild(g);
       });
@@ -655,7 +659,10 @@
 
       this.inspectorEl.innerHTML = `
         <h3>${label}</h3>
-        <div style="margin-bottom:10px;"><span class="badge badge-rel">${node ? node.node_type : "concept"}</span></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+          <span class="badge badge-rel">${node ? node.node_type : "concept"}</span>
+          <button type="button" id="insp-open-article-btn" class="btn btn-primary btn-sm">Read Full Article</button>
+        </div>
         <strong>Outgoing Facts (${out.length})</strong>
         <ul class="insp-list">
           ${out.map((e) => `<li><code>${e.label}</code> &rarr; <strong>${labelMap[e.to] || e.to}</strong><br><span class="muted">Stmt #${e.statement_number}: ${e.source_statement}</span></li>`).join("") || "<li>None</li>"}
@@ -669,6 +676,9 @@
           ${inf.map((t) => `<li><code>${t.relation}</code> &rarr; <strong>${t.object}</strong><br><span class="muted">${t.rule_name}</span></li>`).join("") || "<li>None</li>"}
         </ul>
       `;
+      document.getElementById("insp-open-article-btn")?.addEventListener("click", () => {
+        if (window.KnowQPlatform) window.KnowQPlatform.openArticle(nodeId);
+      });
     }
   }
 

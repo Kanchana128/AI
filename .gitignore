@@ -5,5 +5,6 @@ __pycache__/
 venv/
 dist/
 .env
+database/*.db
 .DS_Store
 Thumbs.db

@@ -2,14 +2,22 @@
 
 import io
 from pathlib import Path
+import tempfile
 import unittest
 
+import docx
+
 from app import app
+from database.db import DatabaseManager
 from evaluation.evaluate import evaluation_to_csv, run_evaluation
+from kb.document_processor import extract_pages_from_bytes, process_document_text
 from kb.extractor import extract_triples, normalize_entity, split_statements
 from kb.knowledge_base import KnowledgeBase
-from reasoning.inference import bfs_search, dfs_search, forward_chain
+from kb.ruas_taxonomy import CATEGORY_NAMES
+from reasoning.inference import backward_chain, bfs_search, dfs_search, forward_chain
 from reasoning.query_engine import NOT_FOUND_ANSWER, QueryEngine
+from reasoning.question_processor import process_question
+from reasoning.search_engine import search_kb_facts
 
 SAMPLE_PATH = Path(__file__).resolve().parent.parent / "sample_docs" / "university_handbook.txt"
 MESSY_PATH = Path(__file__).resolve().parent.parent / "sample_docs" / "messy_notes.txt"
@@ -104,6 +112,97 @@ class TestInferenceAndSearch(unittest.TestCase):
         self.assertEqual(len(bfs_res.path), 2)
         self.assertEqual(bfs_res.path[-1].to_node, "ramaiah university")
 
+    def test_backward_chaining_and_question_processing(self) -> None:
+        proof = backward_chain(self.kb, "aid201a", "is_a", "academic unit")
+        self.assertTrue(proof.proved)
+        self.assertEqual(len(proof.evidence), 3)
+
+        failed = backward_chain(self.kb, "aid201a", "is_a", "department")
+        self.assertFalse(failed.proved)
+
+        pq = process_question("What are the library borrowing rules for students?")
+        self.assertEqual(pq.classified_category, "Library Regulations")
+        self.assertIn("library", pq.keywords)
+        self.assertIn("what", pq.stopwords_removed)
+
+
+class TestDatabaseAndIndexing(unittest.TestCase):
+    def test_sqlite_schema_crud_and_inverted_index(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db = DatabaseManager(Path(tmpdir) / "test_ruas.db")
+            cats = db.get_categories_summary()
+            self.assertEqual(len(cats), 12)
+            self.assertEqual([c["name"] for c in cats], CATEGORY_NAMES)
+
+            processed = process_document_text(
+                "RUAS Library Borrowing Policy:\n"
+                "Minimum Attendance: 75 percent policy.\n"
+                "Library Card is required for book borrowing.\n",
+                filename="policy.txt",
+                file_type="txt",
+                override_category="Library Regulations",
+            )
+            self.assertGreaterEqual(len(processed.facts), 2)
+
+            doc_id = db.save_document(
+                filename=processed.filename,
+                file_type="txt",
+                category=processed.category,
+                raw_text=processed.raw_text,
+                total_pages=1,
+                total_statements=processed.total_statements,
+                parsed_statements=processed.parsed_statements,
+                unparsed_statements=processed.unparsed_statements,
+                is_verified_official=True,
+                facts=processed.facts,
+            )
+            # Duplicate filename replacement prevents stale duplicate rows
+            doc_id_dup = db.save_document(
+                filename=processed.filename,
+                file_type="txt",
+                category=processed.category,
+                raw_text=processed.raw_text,
+                total_pages=1,
+                total_statements=processed.total_statements,
+                parsed_statements=processed.parsed_statements,
+                unparsed_statements=processed.unparsed_statements,
+                is_verified_official=True,
+                facts=processed.facts,
+                replace_same_filename=True,
+            )
+            user_docs_after_dup = [d for d in db.list_documents() if d["file_type"] != "system"]
+            self.assertEqual(len(user_docs_after_dup), 1)
+            doc_id = doc_id_dup
+
+            hits = search_kb_facts(
+                db,
+                process_question("What is the minimum attendance policy?"),
+                category_override="Library Regulations",
+            )
+            self.assertTrue(len(hits) >= 1)
+            self.assertGreater(hits[0].score, 0)
+
+            db.log_search("What does Library Card do?", "Library Regulations", "Indexed Search", 1, 0.8, 1.5)
+            self.assertEqual(len(db.get_search_history()), 1)
+            db.clear_search_history()
+            self.assertEqual(len(db.get_search_history()), 0)
+
+            db.delete_document(doc_id)
+            user_docs = [d for d in db.list_documents() if d["file_type"] != "system"]
+            self.assertEqual(len(user_docs), 0)
+
+    def test_docx_bytes_extraction(self) -> None:
+        document = docx.Document()
+        document.add_heading("Examination Guidelines", level=1)
+        document.add_paragraph("Hall Ticket is mandatory for semester examinations.")
+        buf = io.BytesIO()
+        document.save(buf)
+        ftype, pages = extract_pages_from_bytes(buf.getvalue(), "exam.docx")
+        self.assertEqual(ftype, "docx")
+        self.assertEqual(len(pages), 1)
+        joined = " ".join(line for line, _ in pages[0][1])
+        self.assertIn("Hall Ticket", joined)
+
 
 class TestQueryEngineAndEvaluation(unittest.TestCase):
     def setUp(self) -> None:
@@ -166,6 +265,8 @@ class TestQueryEngineAndEvaluation(unittest.TestCase):
         self.assertEqual(metrics["known_limitation_total"], 6)
         self.assertEqual(metrics["known_limitation_passed"], 0)
         self.assertEqual(metrics["known_limitation_safe_rejected"], 6)
+        self.assertEqual(report["incorrect_questions"], [])
+        self.assertEqual(report["unanswered_questions"], [])
         self.assertEqual(len(report["results"]), 36)
         limitation_rows = [c for c in report["category_stats"] if c["category"] == "known_limitation"]
         self.assertEqual(len(limitation_rows), 1)
@@ -182,15 +283,55 @@ class TestFlaskAppRoutes(unittest.TestCase):
             resp = self.client.get(route)
             self.assertEqual(resp.status_code, 200)
 
-    def test_upload_txt_and_load_messy_sample(self) -> None:
+    def test_upload_crud_search_and_sample_restore(self) -> None:
         content = b"CS101 is a course.\nDr Alice teaches CS101.\n"
         resp = self.client.post(
             "/api/upload",
-            data={"file": (io.BytesIO(content), "mini.txt")},
+            data={
+                "file": (io.BytesIO(content), "mini_test.txt"),
+                "category": "Academic Regulations",
+                "is_verified_official": "true",
+            },
             content_type="multipart/form-data",
         )
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.get_json()["stats"]["triples"], 2)
+        up_json = resp.get_json()
+        doc_id = up_json["uploaded_document_id"]
+        self.assertGreaterEqual(up_json["stats"]["triples"], 2)
+
+        # Update document via PUT
+        upd = self.client.put(
+            f"/api/documents/{doc_id}",
+            json={"text": "CS101 is a course.\nDr Bob teaches CS101.\n", "category": "Academic Regulations"},
+        )
+        self.assertEqual(upd.status_code, 200)
+
+        # Upload DOCX
+        doc_obj = docx.Document()
+        doc_obj.add_paragraph("Campus Shuttle serves Peenya Campus.")
+        docx_buf = io.BytesIO()
+        doc_obj.save(docx_buf)
+        docx_buf.seek(0)
+        docx_resp = self.client.post(
+            "/api/upload",
+            data={"file": (docx_buf, "shuttle_test.docx"), "category": "Campus Facilities"},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(docx_resp.status_code, 200)
+        docx_id = docx_resp.get_json()["uploaded_document_id"]
+
+        # Search and category APIs
+        cats_resp = self.client.get("/api/categories")
+        self.assertEqual(cats_resp.status_code, 200)
+        self.assertEqual(len(cats_resp.get_json()["categories"]), 12)
+
+        search_resp = self.client.get("/api/search?q=CS101")
+        self.assertEqual(search_resp.status_code, 200)
+        self.assertGreaterEqual(len(search_resp.get_json()["results"]), 1)
+
+        # Delete temporary docs cleanly
+        self.assertEqual(self.client.delete(f"/api/documents/{doc_id}").status_code, 200)
+        self.assertEqual(self.client.delete(f"/api/documents/{docx_id}").status_code, 200)
 
         messy = self.client.post("/api/load-sample", json={"sample": "messy_notes.txt"})
         self.assertEqual(messy.status_code, 200)

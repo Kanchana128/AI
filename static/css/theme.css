@@ -1,111 +1,122 @@
 /* ==========================================================================
-   KnowQ Unified Design System & CSS Variables (Ocean Teal & Cobalt Palette)
-   All colours, gradients, typography, radii, and layout sizes live here.
+   KnowQ Design System – Notion / GitBook / Slab Academic Palette
    ========================================================================== */
 
 :root {
-  /* Light Theme Surfaces & Text */
-  --bg: #F3F7FA;
-  --surface: #FFFFFF;
-  --surface-2: #EAF1F6;
-  --surface-glass: rgba(255, 255, 255, 0.94);
-  --text: #0F172A;
-  --muted: #475569;
-  --border: #D6E2EC;
-  --shadow: 0 6px 20px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
-  --shadow-lg: 0 14px 32px rgba(15, 118, 110, 0.14);
-
-  /* Brand & Gradient (Deep Teal -> Cobalt -> Cyan) */
-  --primary: #0F766E;
-  --primary-hover: #115E59;
-  --violet: #0284C7;
-  --accent: #06B6D4;
+  /* Core Palette (Light) */
+  --primary: #173B57;          /* Navy Blue */
+  --primary-hover: #102B40;
+  --secondary: #287C91;        /* Teal */
+  --secondary-hover: #1F6374;
+  --accent: #287C91;
+  --violet: #287C91;
+  --bg: #F5F8FA;               /* Off-white */
+  --surface: #FFFFFF;          /* White Cards */
+  --surface-2: #EEF3F6;
+  --surface-glass: rgba(255, 255, 255, 0.96);
+  --border: #E5EDF2;           /* Light Grey */
+  --text: #263238;             /* Dark Charcoal */
+  --muted: #5C6F7B;
   --on-primary: #FFFFFF;
-  --brand-gradient: linear-gradient(135deg, #0F766E 0%, #0284C7 55%, #06B6D4 100%);
-  --btn-gradient: linear-gradient(135deg, #0F766E 0%, #0284C7 100%);
-  --btn-gradient-hover: linear-gradient(135deg, #115E59 0%, #0369A1 100%);
 
-  /* Status Colours */
-  --direct: #10B981;
-  --inferred: #0284C7;
-  --multihop: #7C3AED;
-  --notfound: #E11D48;
-  --warn: #D97706;
+  /* Subtle Academic Shadows & Clean Radii */
+  --shadow: 0 1px 3px rgba(23, 59, 87, 0.06), 0 1px 2px rgba(23, 59, 87, 0.04);
+  --shadow-lg: 0 6px 18px rgba(23, 59, 87, 0.08);
+  --brand-gradient: #173B57;
+  --btn-gradient: #173B57;
+  --btn-gradient-hover: #102B40;
 
-  /* WCAG AA Badge Pairs (Light) */
-  --direct-bg: #ECFDF5;
-  --direct-fg: #065F46;
-  --inferred-bg: #E0F2FE;
-  --inferred-fg: #075985;
-  --multihop-bg: #F3E8FF;
-  --multihop-fg: #5B21B6;
-  --notfound-bg: #FFF1F2;
-  --notfound-fg: #9F1239;
-  --warn-bg: #FFFBEB;
-  --warn-fg: #92400E;
-  --dropzone-bg: rgba(15, 118, 110, 0.05);
-  --dropzone-hover: rgba(2, 132, 199, 0.12);
+  /* Status Colours (WCAG AA Pairs) */
+  --direct: #1E7E5A;
+  --inferred: #287C91;
+  --multihop: #173B57;
+  --notfound: #C62828;
+  --warn: #B45309;
+
+  --direct-bg: #EBF7F2;
+  --direct-fg: #145A40;
+  --inferred-bg: #E9F4F7;
+  --inferred-fg: #185463;
+  --multihop-bg: #EAF0F5;
+  --multihop-fg: #173B57;
+  --notfound-bg: #FDECEC;
+  --notfound-fg: #991B1B;
+  --warn-bg: #FEF6E7;
+  --warn-fg: #854D0E;
+  --dropzone-bg: #F7FAFC;
+  --dropzone-hover: #EAF3F6;
 
   /* Graph Node Colours */
-  --node-course: #0284C7;
-  --node-subject: #0D9488;
-  --node-person: #EA580C;
-  --node-place: #DB2777;
-  --node-concept: #64748B;
+  --node-course: #173B57;
+  --node-subject: #287C91;
+  --node-person: #B45309;
+  --node-place: #9D3B68;
+  --node-concept: #5C6F7B;
   --node-stroke: #FFFFFF;
-  --node-selected-stroke: #0F172A;
+  --node-selected-stroke: #173B57;
 
   /* Graph Edge Colours */
-  --edge-requires: #D97706;
-  --edge-is-a: #0284C7;
-  --edge-teaches: #10B981;
-  --edge-offered-in: #7C3AED;
-  --edge-part-of: #06B6D4;
-  --edge-located-in: #DB2777;
-  --edge-has: #475569;
-  --edge-default: #475569;
+  --edge-requires: #B45309;
+  --edge-is-a: #173B57;
+  --edge-teaches: #1E7E5A;
+  --edge-offered-in: #5E4B8B;
+  --edge-part-of: #287C91;
+  --edge-located-in: #9D3B68;
+  --edge-has: #5C6F7B;
+  --edge-default: #5C6F7B;
 
   /* Typography & Dimensions */
-  --font-sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --fs-title: 28px;
-  --fs-section: 20px;
-  --fs-sub: 16px;
+  --fs-title: 26px;
+  --fs-section: 19px;
+  --fs-sub: 15.5px;
   --fs-body: 15px;
   --fs-sm: 13px;
-  --radius: 16px;
-  --radius-sm: 10px;
-  --space: 24px;
+  --radius: 10px;
+  --radius-sm: 8px;
+  --space: 22px;
   --max-width: 1200px;
-  --sidebar-w: 244px;
-  --sidebar-collapsed: 72px;
-  --topbar-h: 64px;
+  --header-h: 64px;
 }
 
 [data-theme="dark"] {
-  --bg: #08121E;
-  --surface: #101D2F;
-  --surface-2: #182942;
-  --surface-glass: rgba(16, 29, 47, 0.88);
-  --text: #F1F5F9;
-  --muted: #94A3B8;
-  --border: #253A56;
-  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 14px 36px rgba(6, 182, 212, 0.16);
+  --primary: #287C91;
+  --primary-hover: #3593AB;
+  --secondary: #4BA3B8;
+  --secondary-hover: #64B8CC;
+  --accent: #4BA3B8;
+  --bg: #0D1821;
+  --surface: #132330;
+  --surface-2: #1A2E3F;
+  --surface-glass: rgba(19, 35, 48, 0.94);
+  --border: #233B4E;
+  --text: #E6EEF3;
+  --muted: #98B0C0;
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 8px 22px rgba(0, 0, 0, 0.45);
+  --brand-gradient: #173B57;
+  --btn-gradient: #287C91;
+  --btn-gradient-hover: #3593AB;
 
-  --direct-bg: rgba(16, 185, 129, 0.18);
-  --direct-fg: #6EE7B7;
-  --inferred-bg: rgba(2, 132, 199, 0.22);
-  --inferred-fg: #7DD3FC;
-  --multihop-bg: rgba(124, 58, 237, 0.22);
-  --multihop-fg: #DDD6FE;
-  --notfound-bg: rgba(225, 29, 72, 0.20);
-  --notfound-fg: #FDA4AF;
-  --warn-bg: rgba(217, 119, 6, 0.20);
-  --warn-fg: #FCD34D;
-  --dropzone-bg: rgba(15, 118, 110, 0.14);
-  --dropzone-hover: rgba(6, 182, 212, 0.22);
+  --direct-bg: rgba(30, 126, 90, 0.22);
+  --direct-fg: #7AD6B1;
+  --inferred-bg: rgba(40, 124, 145, 0.24);
+  --inferred-fg: #8BD3E4;
+  --multihop-bg: rgba(94, 75, 139, 0.24);
+  --multihop-fg: #C9BBE8;
+  --notfound-bg: rgba(198, 40, 40, 0.22);
+  --notfound-fg: #F5A3A3;
+  --warn-bg: rgba(180, 83, 9, 0.22);
+  --warn-fg: #F5C97B;
+  --dropzone-bg: rgba(26, 46, 63, 0.6);
+  --dropzone-hover: rgba(40, 124, 145, 0.22);
 
-  --node-stroke: #08121E;
-  --node-selected-stroke: #F1F5F9;
+  --node-course: #4BA3B8;
+  --node-subject: #38B2AC;
+  --node-person: #ED8936;
+  --node-place: #D56A9B;
+  --node-concept: #98B0C0;
+  --node-stroke: #0D1821;
+  --node-selected-stroke: #E6EEF3;
 }

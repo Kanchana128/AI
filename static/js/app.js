@@ -11,6 +11,7 @@
     upload: "Upload & Fact Extraction",
     kb: "Knowledge Base & Graph",
     ask: "Ask Questions",
+    space: "Quiz & Personal Space",
     evaluate: "Evaluation Benchmark",
     justification: "Justification & Technique Explainer",
   };
@@ -47,6 +48,7 @@
     container.appendChild(toast);
     setTimeout(() => toast.remove(), 3200);
   }
+  window.KnowQToast = showToast;
 
   // ---------------- Theme & Animations Toggles ----------------
   const themeBtn = document.getElementById("theme-toggle");
@@ -62,13 +64,13 @@
   function applyTheme(theme) {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("knowq-theme", theme);
-    if (themeIcon) themeIcon.textContent = theme === "dark" ? "Light Mode" : "Dark Mode";
+    if (themeIcon) themeIcon.textContent = theme === "dark" ? "Light" : "Dark";
   }
 
   function applyAnimations(state) {
     document.documentElement.setAttribute("data-animations", state);
     localStorage.setItem("knowq-animations", state);
-    if (animIcon) animIcon.textContent = state === "off" ? "Animations: Off" : "Animations: On";
+    if (animIcon) animIcon.textContent = state === "off" ? "Motion: Off" : "Motion: On";
   }
 
   applyTheme(localStorage.getItem("knowq-theme") || "light");
@@ -90,22 +92,19 @@
     showToast(`Animations turned ${next}.`, "ok");
   });
 
-  // ---------------- Sidebar, Mobile Drawer & Navigation ----------------
-  const sidebar = document.getElementById("sidebar");
-  const backdrop = document.getElementById("sidebar-backdrop");
+  // ---------------- Header, Mobile Drawer & Navigation ----------------
+  const mobileDrawer = document.getElementById("mobile-nav-drawer");
   const hamburger = document.getElementById("hamburger-btn");
-  const topbarTitle = document.getElementById("topbar-page-title");
 
   function closeMobileMenu() {
-    sidebar?.classList.remove("open");
-    backdrop?.classList.remove("open");
+    mobileDrawer?.classList.remove("open");
+    hamburger?.setAttribute("aria-expanded", "false");
   }
 
   hamburger?.addEventListener("click", () => {
-    sidebar?.classList.toggle("open");
-    backdrop?.classList.toggle("open");
+    const isOpen = mobileDrawer?.classList.toggle("open");
+    hamburger.setAttribute("aria-expanded", isOpen ? "true" : "false");
   });
-  backdrop?.addEventListener("click", closeMobileMenu);
 
   function showPage(page, pushState = true) {
     const targetPage = PAGE_TITLES[page] ? page : "home";
@@ -115,10 +114,9 @@
     document.querySelectorAll(".nav-link").forEach((a) => {
       a.classList.toggle("active", a.dataset.page === targetPage);
     });
-    if (topbarTitle) topbarTitle.textContent = PAGE_TITLES[targetPage];
 
     if (pushState) {
-      const url = targetPage === "home" ? "/" : `/${targetPage}`;
+      const url = targetPage === "home" ? "/" : targetPage === "space" ? "/#space" : `/${targetPage}`;
       window.history.pushState({ page: targetPage }, "", url);
     }
     closeMobileMenu();
@@ -157,8 +155,8 @@
       e.preventDefault();
       const activeSec = document.querySelector(".page-section.active");
       const target =
-        activeSec?.querySelector("#graph-search, #kb-table-search, #question-input, #doc-textarea") ||
-        document.getElementById("question-input");
+        activeSec?.querySelector("#home-search-input, #graph-search, #kb-table-search, #question-input, #doc-textarea") ||
+        document.getElementById("home-search-input");
       target?.focus();
     } else if (e.key.toLowerCase() === "g") {
       lastKey = "g";
@@ -379,8 +377,168 @@
     renderTables();
     renderUnparsed(Boolean(options.animateBuild));
     renderRules();
+    renderRuasCategories(data);
+    renderDocumentsManager(data);
+    updateHomeCategoryCounts(data);
+    if (window.KnowQPlatform) window.KnowQPlatform.refresh(data);
     graph.setData(data.graph, data.inferred_triples, { animate: Boolean(options.animateGraph) });
   }
+
+  function renderRuasCategories(data) {
+    const grid = document.getElementById("ruas-categories-grid");
+    const summaryEl = document.getElementById("ruas-index-summary");
+    if (!grid) return;
+    const cats = data.categories || [];
+    const idx = data.index_stats || {};
+    if (summaryEl) {
+      summaryEl.textContent = `${idx.documents ?? 0} docs · ${idx.verified_facts ?? 0} verified · ${idx.placeholder_facts ?? 0} placeholders · ${idx.keywords ?? 0} keywords`;
+    }
+    if (!cats.length) {
+      grid.innerHTML = `<p class="muted small-note">No RUAS categories loaded.</p>`;
+      return;
+    }
+    grid.innerHTML = cats
+      .map((c) => {
+        const ver = Number(c.verified_facts || 0);
+        const ph = Number(c.placeholder_facts || 0);
+        const statusBadge = ver > 0
+          ? `<span class="badge badge-direct">${ver} verified</span>`
+          : `<span class="badge badge-limitation">${ph} placeholder</span>`;
+        return `
+          <div style="border:1px solid var(--border);border-radius:10px;padding:12px;background:var(--surface);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong style="font-size:13px;">${esc(c.name)}</strong>
+              ${statusBadge}
+            </div>
+            <p class="muted small-note" style="margin:0;">${esc(c.description || "")}</p>
+          </div>`;
+      })
+      .join("");
+  }
+
+  function renderDocumentsManager(data) {
+    const tbody = document.getElementById("documents-tbody");
+    const badge = document.getElementById("docs-index-badge");
+    const docs = data.documents || [];
+    const idx = data.index_stats || {};
+    if (badge) {
+      badge.textContent = `${docs.length} docs · ${idx.keywords ?? 0} keywords · ${idx.inverted_index_entries ?? 0} index links`;
+    }
+    if (!tbody) return;
+    if (!docs.length) {
+      tbody.innerHTML = `<tr><td colspan="8" class="muted">No documents stored in SQLite yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = docs
+      .map((d) => {
+        const status = d.is_placeholder
+          ? `<span class="badge badge-limitation">Placeholder</span>`
+          : d.is_verified_official
+            ? `<span class="badge badge-direct">Verified Official</span>`
+            : `<span class="badge badge-rel">Sample / Notes</span>`;
+        return `
+          <tr>
+            <td>#${d.id}</td>
+            <td><strong>${esc(d.filename)}</strong></td>
+            <td><code>.${esc(d.file_type || "txt")}</code></td>
+            <td>${esc(d.category || "Academic Regulations")}</td>
+            <td>${d.page_count || 1}</td>
+            <td>${d.fact_count ?? 0}</td>
+            <td>${status}</td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn btn-secondary btn-sm doc-edit-btn" data-doc-id="${d.id}">Load/Edit</button>
+              <button type="button" class="btn btn-ghost btn-sm doc-del-btn" data-doc-id="${d.id}">Delete</button>
+            </td>
+          </tr>`;
+      })
+      .join("");
+
+    tbody.querySelectorAll(".doc-edit-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const docId = Number(btn.dataset.docId);
+        const doc = docs.find((x) => Number(x.id) === docId);
+        if (!doc) return;
+        const newText = window.prompt(`Update text for "${doc.filename}" (Category: ${doc.category}):`, doc.raw_text || "");
+        if (newText === null) return;
+        const res = await fetch(`/api/documents/${docId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: newText, category: doc.category, is_verified_official: Boolean(doc.is_verified_official) }),
+        });
+        const updated = await res.json();
+        if (!res.ok) {
+          showToast(updated.error || "Failed to update document.", "err");
+          return;
+        }
+        renderKB(updated, { animateBuild: true });
+        showToast(`Updated document #${docId} (${doc.filename}).`, "ok");
+      });
+    });
+
+    tbody.querySelectorAll(".doc-del-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const docId = Number(btn.dataset.docId);
+        const res = await fetch(`/api/documents/${docId}`, { method: "DELETE" });
+        const updated = await res.json();
+        if (!res.ok) {
+          showToast(updated.error || "Failed to delete document.", "err");
+          return;
+        }
+        renderKB(updated);
+        showToast(`Deleted document #${docId}.`, "ok");
+      });
+    });
+  }
+
+  function updateHomeCategoryCounts(data) {
+    if (!data) return;
+    const triples = data.triples || [];
+    const countRel = (rels) => triples.filter((t) => rels.includes(t.relation)).length;
+    const setTxt = (id, txt) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = txt;
+    };
+    setTxt("cat-count-courses", `${countRel(["is_a", "offered_in", "has"])} facts`);
+    setTxt("cat-count-faculty", `${countRel(["teaches"])} facts`);
+    setTxt("cat-count-prereqs", `${countRel(["requires"])} facts`);
+    setTxt("cat-count-depts", `${countRel(["part_of", "located_in"])} facts`);
+    setTxt("cat-count-inferred", `${(data.inferred_triples || []).length} inferred`);
+    setTxt("cat-count-coverage", `${data.stats.coverage_percent}% parsed`);
+  }
+
+  // ---------------- Home Search & Category Browse ----------------
+  const homeSearchForm = document.getElementById("home-search-form");
+  const homeSearchInput = document.getElementById("home-search-input");
+
+  homeSearchForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const q = homeSearchInput?.value.trim();
+    if (!q) return;
+    showPage("ask");
+    await submitQuestion(q);
+  });
+
+  document.querySelectorAll(".cat-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      if (card.dataset.gotoPage) {
+        showPage(card.dataset.gotoPage);
+        return;
+      }
+      showPage("kb");
+      if (card.dataset.browseTab) {
+        document.querySelector(`.subtab[data-kbtab="${card.dataset.browseTab}"]`)?.click();
+        return;
+      }
+      if (card.dataset.browseRel) {
+        document.querySelector('.subtab[data-kbtab="base-triples"]')?.click();
+        const sel = document.getElementById("kb-relation-filter");
+        if (sel) {
+          sel.value = card.dataset.browseRel;
+          renderTables();
+        }
+      }
+    });
+  });
 
   function renderTables() {
     if (!kbState) return;
@@ -567,17 +725,26 @@
 
   document.getElementById("upload-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const categoryVal = document.getElementById("upload-category-select")?.value || "";
+    const verifiedVal = document.getElementById("upload-verified-check")?.checked ?? true;
     try {
       let res;
       if (fileInput && fileInput.files.length) {
         const fd = new FormData();
         fd.append("file", fileInput.files[0]);
+        if (categoryVal) fd.append("category", categoryVal);
+        fd.append("is_verified_official", verifiedVal ? "true" : "false");
         res = await fetch("/api/upload", { method: "POST", body: fd });
       } else {
         res = await fetch("/api/upload", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: docTextarea.value, source_name: "Pasted Text" }),
+          body: JSON.stringify({
+            text: docTextarea.value,
+            source_name: "Pasted Text",
+            category: categoryVal,
+            is_verified_official: verifiedVal,
+          }),
         });
       }
       const data = await res.json();
@@ -752,7 +919,16 @@
     rpTypeBadge.textContent = `${res.type} · ${res.response_time_ms} ms`;
 
     const steps = buildTimelineSteps(res);
+    const kwBadges = (res.keywords || []).map((k) => `<span class="badge badge-plain">${esc(k)}</span>`).join(" ");
+    const stopText = (res.stopwords_removed || []).length ? res.stopwords_removed.join(", ") : "none";
+    const metaExtras = `
+      <div class="muted small-note" style="margin-bottom:8px;">
+        <strong>Category:</strong> <span class="badge badge-rel">${esc(res.classified_category || "Academic Regulations")}</span>
+        ${res.confidence_score ? `&middot; <strong>Score:</strong> ${esc(res.confidence_score)}` : ""}
+        <div style="margin-top:4px;"><strong>Keywords:</strong> ${kwBadges || "none"} &middot; <strong>Stopwords removed:</strong> ${esc(stopText)}</div>
+      </div>`;
     rpContent.innerHTML = `
+      ${metaExtras}
       <div class="timeline-list" style="border-top:none;padding-top:0;margin-top:0;">
         ${steps
           .map(
@@ -872,15 +1048,24 @@
     ]);
 
     const steps = buildTimelineSteps(res);
+    const cites = (res.citations || [])
+      .map((c) => {
+        const pg = Number(c.page_number || 0) > 0 ? ` · Page ${c.page_number}` : "";
+        return `<span class="badge badge-plain">${esc(c.source_document || "KB")}${pg} (#${c.statement_number})</span>`;
+      })
+      .join(" ");
     botDiv.innerHTML = `
       <div class="chat-bubble">
         <div class="answer-text-lg typed-answer"></div>
         <div class="answer-meta">
           <span class="badge ${badgeClassForType(res.type)}">${esc(res.type)}</span>
           <span class="badge badge-rel">${esc(res.method)}</span>
+          ${res.classified_category ? `<span class="badge badge-plain">${esc(res.classified_category)}</span>` : ""}
+          ${res.confidence_score ? `<span class="muted">Score: ${esc(res.confidence_score)}</span>` : ""}
           <span class="muted">${res.response_time_ms} ms</span>
           <button type="button" class="btn btn-secondary btn-sm replay-btn">Replay reasoning</button>
         </div>
+        ${cites ? `<div class="muted small-note" style="margin-top:6px;"><strong>Sources:</strong> ${cites}</div>` : ""}
         <div class="timeline-list">
           ${steps
             .map(
@@ -898,10 +1083,51 @@
     botDiv.querySelector(".replay-btn")?.addEventListener("click", () => runReplay(botDiv, res));
     updateReasoningPanel(res);
     await typeText(botDiv.querySelector(".typed-answer"), res.answer);
+    refreshAskHistory();
     if (res.bfs_dfs_comparison && animationsEnabled()) {
       runReplay(botDiv, res);
     }
   }
+
+  async function refreshAskHistory() {
+    const listEl = document.getElementById("ask-history-list");
+    if (!listEl) return;
+    try {
+      const r = await fetch("/api/history");
+      if (!r.ok) return;
+      const data = await r.json();
+      const items = data.history || [];
+      if (!items.length) {
+        listEl.innerHTML = `<span class="muted small-note">No recent queries logged yet.</span>`;
+        return;
+      }
+      listEl.innerHTML = items
+        .slice(0, 10)
+        .map(
+          (h) => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);">
+            <button type="button" class="q-chip hist-q-btn" data-q="${esc(h.question)}" style="margin:0;text-align:left;">${esc(h.question)}</button>
+            <span class="badge ${badgeClassForType(h.answer_type)}" style="flex-shrink:0;">${esc(h.answer_type)}</span>
+          </div>`
+        )
+        .join("");
+      listEl.querySelectorAll(".hist-q-btn").forEach((btn) => {
+        btn.addEventListener("click", () => submitQuestion(btn.dataset.q));
+      });
+    } catch {
+      /* ignore network/static errors */
+    }
+  }
+
+  document.getElementById("btn-clear-ask-history")?.addEventListener("click", async () => {
+    try {
+      await fetch("/api/history", { method: "DELETE" });
+      refreshAskHistory();
+      showToast("SQLite search history cleared.", "ok");
+    } catch {
+      /* ignore */
+    }
+  });
 
   askForm?.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -1047,6 +1273,27 @@
     renderEvalCharts(report);
     renderLimitationRows();
 
+    const inc = report.incorrect_questions || [];
+    const unans = report.unanswered_questions || [];
+    const incCnt = document.getElementById("eval-incorrect-count");
+    const unansCnt = document.getElementById("eval-unanswered-count");
+    const incList = document.getElementById("eval-incorrect-list");
+    const unansList = document.getElementById("eval-unanswered-list");
+    const diagBadge = document.getElementById("eval-diagnostic-badge");
+    if (incCnt) incCnt.textContent = inc.length;
+    if (unansCnt) unansCnt.textContent = unans.length;
+    if (diagBadge) diagBadge.textContent = `${inc.length} incorrect · ${unans.length} unanswered`;
+    if (incList) {
+      incList.innerHTML = inc.length
+        ? `<ul style="margin:6px 0 0 16px;">${inc.map((q) => `<li><strong>#${q.id}:</strong> ${esc(q.question)} (got: ${esc(q.predicted_type)})</li>`).join("")}</ul>`
+        : "No incorrect core questions.";
+    }
+    if (unansList) {
+      unansList.innerHTML = unans.length
+        ? `<ul style="margin:6px 0 0 16px;">${unans.map((q) => `<li><strong>#${q.id}:</strong> ${esc(q.question)}</li>`).join("")}</ul>`
+        : "No unanswered core questions.";
+    }
+
     // Stream core rows ticking in cleanly with live progress bar
     const tbody = document.getElementById("eval-tbody");
     const core = report.results.filter((r) => !r.known_limitation);
@@ -1150,6 +1397,10 @@
   if (kbState) {
     renderKB(kbState, { animateGraph: true });
   }
-  const initPath = window.location.pathname.replace("/", "") || "home";
+  refreshAskHistory();
+  const initPath =
+    window.location.hash === "#space"
+      ? "space"
+      : window.location.pathname.replace("/", "") || "home";
   showPage(initPath, false);
 })();
