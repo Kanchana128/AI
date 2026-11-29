@@ -3,6 +3,7 @@ __pycache__/
 *$py.class
 .venv/
 venv/
+dist/
 .env
 .DS_Store
 Thumbs.db
