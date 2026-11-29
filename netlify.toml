@@ -1,0 +1,20 @@
+[build]
+  command = "python -m pip install --no-compile --only-binary=:all: --target netlify/server/vendor -r netlify/requirements.txt && mkdir -p public && cp -R static public/"
+  publish = "public"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[server]
+  includedFiles = [
+    "app.py",
+    "kb/*.py",
+    "reasoning/*.py",
+    "evaluation/*.{py,json}",
+    "sample_docs/*.txt",
+    "templates/*.html",
+    "netlify/server/wsgi.py",
+    "netlify/server/vendor/**/*.py",
+    "node_modules/pyodide/{pyodide.mjs,pyodide.asm.mjs,pyodide.asm.wasm,pyodide-lock.json,python_stdlib.zip}",
+    "node_modules/ws/**",
+  ]
